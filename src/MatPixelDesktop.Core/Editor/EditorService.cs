@@ -27,7 +27,7 @@ public sealed class EditorService : IAsyncDisposable
     private const string Cookie = "matpixel-key", Header = "X-MatPixel", StampHeader = "X-Stamp", EnterPath = "/app/enter", PagePath = "/Editor", EventPath = "/host/events";
     private const int PreviewLimit = 2 * 1024 * 1024;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
-    private static readonly FileExtensionContentTypeProvider ContentTypes = new() { Mappings = { [".mjs"] = "text/javascript", [".wasm"] = "application/wasm", [".avif"] = "image/avif", [".heic"] = "image/heic", [".heif"] = "image/heif", [PictureTypes.Own] = "application/octet-stream", [".ora"] = "image/openraster", [".psd"] = "image/vnd.adobe.photoshop" } };
+    private static readonly FileExtensionContentTypeProvider ContentTypes = new() { Mappings = { [".mjs"] = "text/javascript", [".wasm"] = "application/wasm", [".ttf"] = "font/ttf", [".otf"] = "font/otf", [".avif"] = "image/avif", [".heic"] = "image/heic", [".heif"] = "image/heif", [PictureTypes.Own] = "application/octet-stream", [".ora"] = "image/openraster", [".psd"] = "image/vnd.adobe.photoshop" } };
 
     private readonly string _key = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
     private readonly WebContent _web;
@@ -102,6 +102,7 @@ public sealed class EditorService : IAsyncDisposable
         });
         builder.Services.AddRoutingCore();
         builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = TimeSpan.FromSeconds(2));
+        builder.Services.AddSingleton<IHostLifetime, NoLifetime>();
         var app = builder.Build();
         var policy = EditorPage.Policy(_web);
         app.Use((http, next) => CheckAsync(http, next, policy));
@@ -124,6 +125,13 @@ public sealed class EditorService : IAsyncDisposable
         await _watch.DisposeAsync();
         if (_app is not null) await _app.DisposeAsync();
         _ending.Dispose();
+    }
+
+    /// <summary>The usual one of a server catches the signals to end (kill, the end of a session) and stops only itself: MatPixel would go on without its service.</summary>
+    private sealed class NoLifetime : IHostLifetime
+    {
+        public Task WaitForStartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     // ---------------------------------------------------------------------------------------- who may ask

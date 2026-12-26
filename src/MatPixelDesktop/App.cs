@@ -123,7 +123,7 @@ public sealed class App : Application
         var files = FilesOf(args);
         _instance = new MatSingleInstance(ProductName, paths.IsSeparate ? paths.DataFolder : null);
         // The other one has another folder at work: it needs the whole path.
-        if (!_instance.TryClaim([.. args.Where(item => item.StartsWith("--", StringComparison.Ordinal)), .. files]))
+        if (!_instance.TryClaim([.. args.Where(item => item.StartsWith("--", StringComparison.Ordinal)), .. files]) || args.Contains(Exit))
         {
             Ui.Post(() => desktop.Shutdown());
             return;
@@ -141,11 +141,11 @@ public sealed class App : Application
         _core.LogFor<App>().LogInformation("MatPixel {Version} has started", Version);
         _updater = new Updater(_core);
         _updater.Changed += () => _tray?.ShowUpdate(_updater.Found is not null);
-        // The Finder and the Dock give files by an event, not by the command line.
+        // The Finder and the Dock give files by an event. macOS sends the same one for the files of the command line.
         if (TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime activatable) activatable.Activated += OnActivated;
         ApplyTray();
         if (args.Contains(Autostart.Argument) && settings.MinimizesToTray) ShowInDock(false);
-        else _ = ShowWindow().OpenAsync(files);
+        else _ = ShowWindow().OpenAsync(OperatingSystem.IsMacOS() ? [] : files);
     }
 
     private static string[] FilesOf(IEnumerable<string> args) => [.. args.Where(item => !item.StartsWith('-') && item.Length > 0).Select(Path.GetFullPath)];
@@ -191,6 +191,7 @@ public sealed class App : Application
     /// <summary>Ends MatPixel, also when it would stay in the tray.</summary>
     internal void Quit()
     {
+        _core?.LogFor<App>().LogInformation("MatPixel is asked to end");
         if (_window is null) _ = EndAsync();
         else _window.Quit();
     }
@@ -199,6 +200,7 @@ public sealed class App : Application
     {
         if (_isEnding) return;
         _isEnding = true;
+        _core?.LogFor<App>().LogInformation("MatPixel ends");
         _tray?.Dispose();
         _updater?.InstallAtEnd();
         _updater?.Dispose();

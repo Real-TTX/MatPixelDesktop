@@ -299,7 +299,23 @@ public sealed class ServiceTests
     [Fact]
     public async Task The_files_can_come_from_a_checkout()
     {
-        var folder = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../external/MatPixel"));
+        var submodule = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../external/MatPixel/src/MatPixel"));
+        using var checkout = new TemporaryFolder();
+        var folder = checkout.Path;
+        var root = Path.Combine(folder, "src", "MatPixel");
+        foreach (var file in Directory.EnumerateFiles(submodule, "*", SearchOption.AllDirectories).Where(file => !file.Contains("Migrations")))
+        {
+            var copy = Path.Combine(root, Path.GetRelativePath(submodule, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+            File.Copy(file, copy);
+        }
+        // The kinds of files a worker and a style sheet load: with another type the browser refuses them.
+        (string File, string Type)[] kinds = [("fonts/a.woff2", "font/woff2"), ("fonts/b.ttf", "font/ttf"), ("lib/some/c.js", "text/javascript"), ("lib/some/d.mjs", "text/javascript"), ("lib/some/e.wasm", "application/wasm"), ("css/f.css", "text/css")];
+        foreach (var (file, _) in kinds)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(root, "wwwroot", file))!);
+            await File.WriteAllTextAsync(Path.Combine(root, "wwwroot", file), "x");
+        }
         Environment.SetEnvironmentVariable(WebContent.FolderVariable, folder);
         try
         {
@@ -308,8 +324,15 @@ public sealed class ServiceTests
             using var page = await app.StartAsync();
             Assert.Contains("/js/pixel/editor.js", page.Html);
             Assert.True((await page.GetAsync("/css/editor.css")).IsSuccessStatusCode);
+            foreach (var (file, type) in kinds) Assert.Equal(type, (await page.GetAsync("/" + file)).Content.Headers.ContentType?.MediaType);
             Assert.Equal(HttpStatusCode.NotFound, (await page.GetAsync("/..%2f..%2fREADME.md")).StatusCode);
         }
         finally { Environment.SetEnvironmentVariable(WebContent.FolderVariable, null); }
+    }
+
+    private sealed class TemporaryFolder : IDisposable
+    {
+        public string Path { get; } = Directory.CreateTempSubdirectory("matpixel-web-").FullName;
+        public void Dispose() => Directory.Delete(Path, recursive: true);
     }
 }
