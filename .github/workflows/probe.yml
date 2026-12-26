@@ -36,7 +36,7 @@ jobs:
         run: for round in 1 2 3; do ./out/NativeCanvas.exe latency direct-$HAND control-$HAND web-$HAND; done 2>&1 | tee -a shots/result.txt
       - name: The pressure of a pen
         if: always() && matrix.hand == 'pen'
-        run: ./out/NativeCanvas.exe latency direct-pressure control-pressure web-pressure 2>&1 | tee -a shots/result.txt
+        run: ./out/NativeCanvas.exe latency direct-pressure control-pressure web-pressure direct-fast control-fast web-fast 2>&1 | tee -a shots/result.txt
       - name: The page without waiting for the rest of the window (desynchronized)
         if: always()
         run: |

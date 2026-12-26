@@ -11,6 +11,9 @@ internal sealed class ProbeApp : Application
     /// <summary>What happens when the window is there; without it the window stays until somebody closes it.</summary>
     public static Func<ProbeWindow, Task>? Work { get; set; }
 
+    /// <summary>The canvas in front when the window opens.</summary>
+    public static Side? First { get; set; }
+
     public static int Code { get; set; }
 
     public static int Run(string[] args)
@@ -24,7 +27,7 @@ internal sealed class ProbeApp : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
-        var folder = Path.Combine(Path.GetTempPath(), "matpixel-probe");
+        var folder = Environment.GetEnvironmentVariable("PROBE_DATA") ?? Path.Combine(Path.GetTempPath(), "matpixel-probe");
         var desktop = (IClassicDesktopStyleApplicationLifetime)ApplicationLifetime!;
         var window = new ProbeWindow(folder);
         desktop.MainWindow = window;

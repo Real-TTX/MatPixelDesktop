@@ -32,7 +32,7 @@ internal sealed class ProbeWindow : Avalonia.Controls.Window
         Title = "MatPixel Messversuch";
         Icon = Ui.AppIcon;
         (Width, Height, MinWidth, MinHeight) = (1200, 780, 640, 480);
-        var first = OperatingSystem.IsWindows() ? Side.Direct : Side.Control;
+        var first = ProbeApp.First ?? (OperatingSystem.IsWindows() ? Side.Direct : Side.Control);
         RadioButton Way(Side side, string name)
         {
             var button = new RadioButton { Content = name, GroupName = "side", IsChecked = side == first, IsVisible = side != Side.Direct || OperatingSystem.IsWindows() };
@@ -40,7 +40,7 @@ internal sealed class ProbeWindow : Avalonia.Controls.Window
             return _ways[side] = button;
         }
         var ways = new StackPanel { Children = { Way(Side.Direct, T("Nativ, eigenes Fenster", "Native, window of its own")), Way(Side.Control, T("Nativ, in Avalonia", "Native, in Avalonia")), Way(Side.Web, T("Web (heute)", "Web (today)")) } };
-        _ = ShowAsync(first);
+        Shown = ShowAsync(first);
         var side = new StackPanel
         {
             Spacing = 14, Margin = new Thickness(18),
@@ -74,6 +74,7 @@ internal sealed class ProbeWindow : Avalonia.Controls.Window
     public Easel Easel => _native[_side].Easel;
     public Control View => _side == Side.Web ? _web! : _native[_side].View;
     public WebPane? Web => _web;
+    public Task Shown { get; }
 
     public void Use(Brush brush)
     {

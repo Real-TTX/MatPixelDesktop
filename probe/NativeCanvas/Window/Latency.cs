@@ -47,7 +47,7 @@ internal static class Latency
     }
 
     /// <summary>One stroke with a pressure that grows, and what arrived of it: the kind of pointer, the pressures and the tilt.</summary>
-    public static async Task<string> PressureAsync(ProbeWindow window, Side side)
+    public static async Task<string> PressureAsync(ProbeWindow window, Side side, bool isFast)
     {
         var (_, left, top) = await PrepareAsync(window, side);
         var heard = new List<string>();
@@ -58,20 +58,21 @@ internal static class Latency
         await Task.Run(() =>
         {
             using var hand = new Hand.Pen();
+            _ = timeBeginPeriod(1);
             hand.Hover(left, top + 200);
             hand.Down(left, top + 200, 0.05);
-            // Four points per millisecond of 4: what a good pen sends, about 240 to 1000 a second.
+            // About 240 points a second, as a good pen sends them, or four times as many.
             for (var i = 1; i <= 240; i++)
             {
                 hand.Move(left + i * 2, top + 200 + (int)(60 * Math.Sin(i / 30.0)), 0.05 + 0.95 * i / 240);
-                if (i % 4 == 0) Thread.Sleep(4);
+                if (!isFast || i % 4 == 0) Thread.Sleep(4);
             }
             hand.Up(left + 480, top + 200);
         });
         await Task.Delay(500);
         if (side != Side.Web) window.Easel.Heard -= Hear;
         var list = side == Side.Web ? (await window.Web!.AskAsync("window.heard.filter((l) => !l.includes(' 0.00 ')).join(', ')")).Split(", ") : heard.Where(l => !l.Contains(" 0.00 ") && !l.Contains(" 0,00 ")).ToArray();
-        var name = $"{side.ToString().ToLowerInvariant()}-pressure";
+        var name = $"{side.ToString().ToLowerInvariant()}-{(isFast ? "fast" : "pressure")}";
         await EndAsync(window, name);
         var points = list.Sum(l => int.Parse(l[(l.LastIndexOf((char)120) + 1)..], System.Globalization.CultureInfo.InvariantCulture));
         return $"{name}: {points} of 240 points in {list.Length} events, first {list.FirstOrDefault()}, middle {list.ElementAtOrDefault(list.Length / 2)}, last {list.LastOrDefault()}";

@@ -48,15 +48,36 @@ internal sealed class WebPane : Panel, IEditorHost
         return "no answer";
     }
 
+    /// <summary>The pictures to compare, drawn by this page.</summary>
+    public async Task PixelsAsync(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        using var file = new StreamReader(typeof(WebPane).Assembly.GetManifestResourceStream("pixels-page.js")!);
+        await Browser!.RunAsync($$"""
+            (() => {
+              {{await file.ReadToEndAsync()}}
+              window.made = null;
+              pictures().then((all) => { window.made = all; }, (error) => { window.made = { error: String(error) }; });
+            })()
+            """);
+        while (await AskAsync("window.made ? 1 : 0", 60) != "1") await Task.Delay(300);
+        foreach (var name in (await AskAsync("Object.keys(window.made).join()")).Split((char)44))
+        {
+            var text = await AskAsync($"window.made[\"{name}\"]", 30);
+            if (name is "card" or "error") Console.WriteLine($"{name}: {text}");
+            else await File.WriteAllBytesAsync(Path.Combine(folder, name + ".rgba"), Convert.FromBase64String(text));
+        }
+    }
+
     /// <summary>The measurement of the web editor, run in this page.</summary>
-    public async Task<string> SpeedAsync(int layers)
+    public async Task<string> SpeedAsync(int layers, int frames = 60)
     {
         using var file = new StreamReader(typeof(WebPane).Assembly.GetManifestResourceStream("speed-page.js")!);
         await Browser!.RunAsync($$"""
             (() => {
               {{await file.ReadToEndAsync()}}
               window.speed = null;
-              measure({ layers: {{layers}} }).then((made) => { window.speed = made; }, (error) => { window.speed = { error: String(error) }; });
+              measure({ layers: {{layers}}, frames: {{frames}} }).then((made) => { window.speed = made; }, (error) => { window.speed = { error: String(error) }; });
             })()
             """);
         while (await AskAsync("window.speed ? 1 : 0", 60) != "1") await Task.Delay(500);

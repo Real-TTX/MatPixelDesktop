@@ -20,6 +20,7 @@
     <EmbeddedResource Include="Core\shaders.json" LogicalName="shaders.json" />
     <ProjectReference Include="..\..\src\MatPixelDesktop\MatPixelDesktop.csproj" />
     <EmbeddedResource Include="../../external/MatPixel/tests/e2e/speed-page.js" LogicalName="speed-page.js" />
+    <EmbeddedResource Include="../web/pixels-page.cjs" LogicalName="pixels-page.js" />
   </ItemGroup>
 
 </Project>
