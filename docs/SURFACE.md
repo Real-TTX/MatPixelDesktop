@@ -11,13 +11,13 @@ What belongs to the picture and moves with it stays in the page: the circle of t
 
 | Part (`native` in the configuration) | Program | Today in the editor |
 | --- | --- | --- |
-| `head` | Menus (on a Mac in the menu bar of the system), open pictures, save, export, window buttons; the logo leads to the start page | `ui/bars.js`, header of `Editor.cshtml` |
+| `head` | Menus (on a Mac in the menu bar of the system), open pictures, save, export, window buttons; the arrow beside the name leads to the start page | `ui/bars.js`, header of `Editor.cshtml` |
 | `tools` | Tools, options of the tool, undo and redo, zoom | `ui/bars.js`, `ui/options.js` |
 | `side` | Colour, layers, history, menu of a layer | `ui/colour.js`, `ui/layers.js` |
 | `values` | Adjustments with histogram and curves, effects, filters: docked in the right column | `ui/card.js` |
 | `dialogs` | New, sizes, feather, export, rename, questions, keys, open and save with places, share a link, messages | `ui/dialogs.js`, `ui/browse.js`, `ui/share.js` |
 
-One header of 48 px and one row of 44 px, 92 px instead of 138. No ribbon (it costs the height of the picture), no command palette. Floating bars exist in the browser only: nothing of Avalonia lies above a native view.
+The title bar of every Mat program (68 px, logo and name, `docs/DESKTOP.md` of MatDesign) with the way back, the menus and the pictures in it, and one row of 48 px like in MatCan: 116 px instead of 138. The first two steps had a flat bar of 48 px; the owner wants the one of the other programs (26.12.2026). No ribbon (it costs the height of the picture), no command palette. Floating bars exist in the browser only: nothing of Avalonia lies above a native view.
 
 ## One description, two surfaces
 

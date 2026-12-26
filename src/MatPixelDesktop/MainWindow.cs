@@ -24,7 +24,8 @@ internal sealed class MainWindow : MatWindow
 {
     public enum Place { Start, Editor, Connections, Settings }
 
-    private const double BarHeight = MatTitleBar.DefaultHeight, BarHeightOfEditor = 48;
+    /// <summary>Narrower than this the editor needs the room of the name.</summary>
+    private const double RoomForName = 1180;
     /// <summary>How long the editor may take to put its pictures away.</summary>
     internal static TimeSpan CloseTime { get; set; } = TimeSpan.FromSeconds(10);
     /// <summary>After so long the editor has brought back what it can.</summary>
@@ -49,7 +50,7 @@ internal sealed class MainWindow : MatWindow
     public MainWindow(MatPixelApp core, Updater updater)
     {
         (Core, Updater) = (core, updater);
-        (Title, MinWidth, MinHeight) = (App.ProductName, 860, 560);
+        (Title, MinWidth, MinHeight) = (App.ProductName, 920, 560);
         var saved = core.Settings.Read();
         RestorePlacement(saved.Window is { } place ? new MatWindowPlacement(place.X, place.Y, place.Width, place.Height, Enum.TryParse<MatWindowMode>(place.Mode, out var mode) ? mode : MatWindowMode.Normal) : new MatWindowPlacement(null, null, 1360, 860), new Size(1360, 860));
         PlacementChanged += (_, now) => core.Settings.Update(settings => settings with { Window = new WindowPlace(now.X, now.Y, now.Width, now.Height, now.Mode.ToString()) });
@@ -171,13 +172,10 @@ internal sealed class MainWindow : MatWindow
         page.Say(F("{0} ist verbunden.", "{0} is connected.", Core.Connections.Find(connection.Id)?.Name ?? ConnectionsPage.NameOf(connection.Kind)));
     }
 
-    /// <summary>The editor has everything below a flat title bar.</summary>
+    /// <summary>The editor has everything below the title bar, which is the same everywhere (docs/DESKTOP.md of MatDesign: 68 high, logo and name).</summary>
     private void Arrange()
     {
-        _bar.Height = IsEditing ? BarHeightOfEditor : BarHeight;
-        // The logo in the head is a button.
-        _bar.Logo = IsEditing ? null : Ui.Logo;
-        UseOwnTitleBar(_bar.Height);
+        UseOwnTitleBar();
         (_editor.IsVisible, _head.IsVisible, _pageHost.IsVisible, _nav.IsVisible) = (IsEditing, IsEditing, !IsEditing, !IsEditing);
         _tools.IsEditing = IsEditing;
         ArrangeBrand();
@@ -186,10 +184,15 @@ internal sealed class MainWindow : MatWindow
         ShowTitle();
     }
 
-    /// <summary>The menu at the left sets it for itself, also while it is hidden.</summary>
+    /// <summary>The menu at the left sets it for itself, also while it is hidden: then the bar is not its own.</summary>
     private void ArrangeBrand()
     {
-        if (IsEditing) _bar.IsNameVisible = false;
+        _nav.TitleBar = IsEditing ? null : _bar;
+        if (IsEditing)
+        {
+            _bar.BrandWidth = EditorHead.BrandWidth;
+            _bar.IsNameVisible = _head.IsBesideName = ClientSize.Width >= RoomForName;
+        }
         else _nav.ApplyWindowWidth(ClientSize.Width);
     }
 
@@ -197,7 +200,7 @@ internal sealed class MainWindow : MatWindow
     {
         Title = IsEditing && _state.Name.Length > 0 ? $"{_state.Name} – {App.ProductName}" : App.ProductName;
         // AppKit lays its title bar out again for a new title or height and puts the traffic lights back.
-        if (OperatingSystem.IsMacOS()) DispatcherTimer.RunOnce(() => UseOwnTitleBar(_bar.Height), TimeSpan.FromMilliseconds(100));
+        if (OperatingSystem.IsMacOS()) DispatcherTimer.RunOnce(() => UseOwnTitleBar(), TimeSpan.FromMilliseconds(100));
     }
 
     public void ShowInfo() => new MatInfoWindow(new MatInfo("MatPixel Desktop", App.Version, App.Channel, MatState.Custom(T("Auf diesem Computer", "On this computer"), "--mat-success", MatStateMark.None),

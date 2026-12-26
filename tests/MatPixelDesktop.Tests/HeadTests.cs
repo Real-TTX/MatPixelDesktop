@@ -116,10 +116,10 @@ public sealed class HeadTests
             window.UseTheme("dark");
             await page.PostAsync("/host/native/head", State(pictures, "c"));
             await Until(() => head.IsReady);
-            window.Width = 860;
+            window.Width = window.MinWidth;
             await Task.Delay(100);
             var last = head.Children[^1];
-            Assert.True(last.TranslatePoint(new Point(last.Bounds.Width, 0), window)!.Value.X <= 860 - (OperatingSystem.IsMacOS() ? 0 : 138), "nothing lies under the buttons of the window");
+            Assert.True(last.TranslatePoint(new Point(last.Bounds.Width, 0), window)!.Value.X <= window.MinWidth - (OperatingSystem.IsMacOS() ? 0 : 138), "nothing lies under the buttons of the window");
             await Shot(window, language, "14-head-narrow-dark");
             window.Width = 1360;
             await Shot(window, language, "15-head-dark");

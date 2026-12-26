@@ -239,7 +239,9 @@ async Task ToolsAsync()
 
     // Whoever goes to the picture without Enter is done, too.
     await AskAsync("matpixel.setTool('select')");
-    await Until(() => field.IsEffectivelyVisible, "once more");
+    // A control that is not in the window says that it is visible, too.
+    await Until(() => Find<NumberField>(bar).Any(one => one.IsEffectivelyVisible), "once more");
+    field = Find<NumberField>(bar).First(one => one.IsEffectivelyVisible);
     await Hand.ClickAsync(field);
     await Hand.KeyAsync("a", Hand.With.Main);
     await Hand.KeyAsync("2");

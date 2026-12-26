@@ -210,7 +210,7 @@ public sealed class ToolTests
             await page.PostAsync("/host/native/tool", State(n, "shape", new { form = "star", fill = true, stroke = true, width = 6, radius = 0, points = 5 }, hidden: ["radius"], panels: panels));
             await Until(() => Find<NumberField>(bar).Count(field => field.IsEffectivelyVisible) == 2);
             await Shot(window, language, "24-tools-shape-dark");
-            window.Width = 860;
+            window.Width = window.MinWidth;
             await Task.Delay(100);
             await Shot(window, language, "25-tools-narrow-dark");
             window.Height = 560;

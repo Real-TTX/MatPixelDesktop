@@ -51,7 +51,7 @@ internal sealed class OptionBar : Border
     public OptionBar(IOptionOrders orders, Action<string> run)
     {
         (_orders, _run) = (orders, run);
-        (Height, BorderThickness) = (44, new Thickness(0, 0, 0, 1));
+        (Height, BorderThickness) = (48, new Thickness(0, 0, 0, 1));
         this.Use(BorderBrushProperty, "Mat.Border").Use(BackgroundProperty, "Mat.Surface").Named(T("Optionen", "Options"));
         _icon.Use(MatIcon.ForegroundProperty, "Mat.TextMuted");
         (_name.FontWeight, _name.VerticalAlignment) = (FontWeight.SemiBold, VerticalAlignment.Center);

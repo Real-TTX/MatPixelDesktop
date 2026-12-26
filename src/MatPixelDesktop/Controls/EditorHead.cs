@@ -18,6 +18,8 @@ internal sealed class EditorHead : Grid
 {
     /// <summary>Narrower than this the buttons have no words and the picture no name.</summary>
     private const double Tight = 1010;
+    /// <summary>The logo and the name of the program beside it, and the logo alone.</summary>
+    public const double BrandWidth = 172, LogoWidth = 64;
     private readonly Action<string> _run;
     private readonly Action<string, bool> _choose;
     private readonly Menu _menu = new() { Focusable = false, VerticalAlignment = VerticalAlignment.Center };
@@ -41,14 +43,11 @@ internal sealed class EditorHead : Grid
         (_run, _choose) = (run, choose);
         ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto");
         ColumnSpacing = 10;
-        Height = 40;
         VerticalAlignment = VerticalAlignment.Center;
-        // Between the logo's edge or the traffic lights and the buttons of the window.
-        Margin = OperatingSystem.IsMacOS() ? new Thickness(MatTitleBar.MacTrafficLights - 8, 0, 12, 0) : new Thickness(8, 0, 3 * 46 + 10, 0);
+        IsBesideName = true;
 
-        var start = new Button { Content = new Image { Source = Ui.Logo, Width = 26, Height = 26 }, Focusable = false, Width = 38, Height = 38, VerticalAlignment = VerticalAlignment.Center }.Themed("MatButton.Icon").Named(T("Startseite", "Start page"));
-        ToolTip.SetTip(start, T("Startseite", "Start page"));
-        start.Click += (_, _) => home();
+        var start = Ui.IconButton("back", T("Startseite", "Start page"), home);
+        start.Focusable = false;
         var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { start } };
         // Not only hidden: a menu that is somewhere in the window answers to the Alt key.
         if (!OperatingSystem.IsMacOS()) left.Children.Add(_menu);
@@ -71,7 +70,7 @@ internal sealed class EditorHead : Grid
         _status.MaxWidth = 260;
         _save = Ui.IconButton("save", "", () => _run("save"));
         _main = Ui.Button("image-down", "", () => _run(_state?.Main.Id ?? "export"), isPrimary: true);
-        (_save.Focusable, _main.Focusable, _main.MinHeight, _main.Height, _main.Padding) = (false, false, 0, 32, new Thickness(12, 0));
+        (_save.Focusable, _main.Focusable) = (false, false);
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _status, _save, _main } };
         SetColumn(right, 2);
         Children.AddRange([left, middle, right]);
@@ -84,6 +83,14 @@ internal sealed class EditorHead : Grid
 
     /// <summary>Whoever was in a menu has finished: the keys belong to the page again.</summary>
     public event Action? Done;
+
+    /// <summary>The title bar shows the name of the program and not only its logo.</summary>
+    public bool IsBesideName
+    {
+        get => Margin.Left >= BrandWidth;
+        // Between the logo and the buttons of the window; on a Mac the traffic lights are where Windows has 22 of air.
+        set => Margin = new Thickness((value ? BrandWidth : LogoWidth) + (OperatingSystem.IsMacOS() ? MatTitleBar.MacTrafficLights - 22 : 0), 0, OperatingSystem.IsMacOS() ? 12 : 3 * 46 + 10, 0);
+    }
 
     public HeadMenus? Menus { get; private set; }
 
