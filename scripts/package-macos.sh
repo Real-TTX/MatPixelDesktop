@@ -6,7 +6,10 @@ publish="$1"; rid="$2"; version="$3"; build="$4"; out="$5"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 id="info.schmoldt.matpixel.desktop"
 number="$(sed -n 's:.*<MatPixelMajor>\(.*\)</MatPixelMajor>.*:\1:p' "$root/Directory.Build.props").$(sed -n 's:.*<MatPixelMinor>\(.*\)</MatPixelMinor>.*:\1:p' "$root/Directory.Build.props").$build"
-work="$(mktemp -d "${TMPDIR:-/tmp}/matpixel.XXXXXX")"; trap 'rm -rf "$work"' EXIT
+work="$(mktemp -d "${TMPDIR:-/tmp}/matpixel.XXXXXX")"; disk=""
+# A volume of ours never stays behind, whatever fails.
+clean() { [ -z "$disk" ] || hdiutil detach -force "$disk" > /dev/null 2>&1 || true; rm -rf "$work"; }
+trap clean EXIT; trap 'exit 1' INT TERM
 app="$work/image/MatPixel.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$work/MatPixel.iconset" "$out"
 cp -R "$publish/." "$app/Contents/MacOS/"
@@ -95,11 +98,21 @@ perl "$root/scripts/macho-uuid.pl" "$app/Contents/MacOS/MatPixel" "$id/$rid"
 codesign --force --deep --sign - "$app"
 codesign --verify --deep --strict "$app"
 ln -s /Applications "$work/image/Programme"
-for attempt in 1 2 3 4 5; do
-  hdiutil create -volname MatPixel -srcfolder "$work/image" -ov -format UDZO "$out/MatPixel-macOS-${rid#osx-}.dmg" > /dev/null && break
-  [ "$attempt" = 5 ] && exit 1
-  sleep $((attempt * 5))
-done
+# By hand and not with "create -srcfolder": that one ejects its volume only when everybody agrees, and simulators that hang refuse it for hours ("Ressource ist belegt"). Ours holds nothing but the copy,
+# so it may be ejected by force. "makehybrid" needs no volume, but it loses the extended attributes, and in them are the signatures of the .NET libraries.
+hdiutil create -size $(($(du -sm "$work/image" | cut -f1) + 40))m -fs HFS+ -volname MatPixel "$work/raw.dmg" > /dev/null
+# At a place of its own: another MatPixel may be open, and macOS does not let everybody mount below /Volumes/Data.
+attached="$(hdiutil attach -nobrowse -noautoopen -mountrandom /private/tmp "$work/raw.dmg")"
+disk="$(echo "$attached" | sed -n 's:^\(/dev/disk[0-9]*\).*:\1:p' | head -1)"
+volume="$(echo "$attached" | sed -n 's:.*\(/private/tmp/dmg\..*\):\1:p')"
+[ -n "$disk" ]
+[ -d "$volume" ]
+ditto "$work/image" "$volume"
+codesign --verify --deep --strict "$volume/MatPixel.app"
+sync
+hdiutil detach "$disk" > /dev/null 2>&1 || hdiutil detach -force "$disk" > /dev/null
+disk=""
+hdiutil convert "$work/raw.dmg" -ov -format UDZO -o "$out/MatPixel-macOS-${rid#osx-}.dmg" > /dev/null
 cp -R "$app" "$out/"
 # For the updates in the app and for MatLauncher.
 ditto -c -k --keepParent "$app" "$out/MatPixel-macOS-${rid#osx-}.zip"
