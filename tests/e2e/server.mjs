@@ -80,9 +80,10 @@ try {
   }, there[0].key);
   await page.waitForFunction(() => matpixel.doc && !matpixel.busy && matpixel.engine.doc === matpixel.doc);
   check(JSON.stringify(await page.evaluate(() => [...matpixel.engine.pixel(5, 5)])) === '[230,120,0,255]', 'the browser opens what the program saved');
+  // Changed here before it is saved there: the program looks every thirty seconds and would ask first.
+  await fill('#c81e3c');
   await page.keyboard.press('Control+s');
   await page.waitForFunction(() => !matpixel.busy && !matpixel.isUnsaved(matpixel.picture));
-  await fill('#c81e3c');
   await desk.keyboard.press('Control+s');
   await desk.locator('dialog[open]').waitFor({ timeout: 15000 });
   check(true, 'what somebody else saved there is not simply replaced');
