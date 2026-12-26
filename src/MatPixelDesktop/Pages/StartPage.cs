@@ -28,10 +28,13 @@ internal sealed class StartPage : Page
         beginnings.Children.Add(Beginning("paste", T("Aus der Zwischenablage", "From the clipboard"), control + "V", () => _ = Window.PasteAsync()));
         _recentPart = Part(T("Zuletzt verwendet", "Recently used"), Ui.Link(T("Liste leeren", "Clear the list"), window.Core.Files.LeaveAll), _recent);
         _recentPart.IsVisible = false;
+        // The tiles scroll up to the edges of the window: the room the page leaves there lies inside.
+        var edge = Frame.Padding;
         Frame.Body = new ScrollViewer
         {
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Content = new StackPanel { Spacing = 30, Margin = new Thickness(2, 2, 14, 20), Children = { beginnings, _recentPart, _folders } }
+            Margin = new Thickness(0, 0, -edge.Right, -edge.Bottom),
+            Content = new StackPanel { Spacing = 30, Margin = new Thickness(2, 2, edge.Right, edge.Bottom), Children = { beginnings, _recentPart, _folders } }
         };
         DragDrop.SetAllowDrop(this, true);
         Background = Brushes.Transparent;

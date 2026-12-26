@@ -107,7 +107,14 @@ async Task WorkAsync()
     await AskAsync("window.isOld = 'old'");
     await CrashAsync();
     await Until(async () => await AskAsync("window.isOld ?? 'new'") == "new", "after a crash of the page there is a new one");
-    Check(await AskAsync("await new Promise((go) => { const open = indexedDB.open('real-window', 1); open.onsuccess = () => { const get = open.result.transaction('kept').objectStore('kept').get('key'); get.onsuccess = () => go(get.result); }; })") == "yes", "what it has kept is still there");
+    // A new browser reads its storage first, which takes a moment on a slow computer.
+    var kept = "";
+    await Until(async () =>
+    {
+        var answer = await AskAsync("await new Promise((go) => { const open = indexedDB.open('real-window'); open.onerror = () => go(open.error); open.onsuccess = () => { if (!open.result.objectStoreNames.contains('kept')) { go('nothing'); return; } const get = open.result.transaction('kept').objectStore('kept').get('key'); get.onsuccess = () => go(get.result); }; })");
+        if (answer != kept) Console.WriteLine("  kept: " + (kept = answer));
+        return answer == "yes";
+    }, "what it has kept is still there");
     await Until(async () => await AskAsync("window.matpixel?.pictures.length") == $"{before + 2}", "and the pictures that were open");
 
     // The start page lies over it; the page still hears that MatPixel ends and may finish first.

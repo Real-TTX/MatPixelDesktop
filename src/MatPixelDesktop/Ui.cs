@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -41,15 +42,24 @@ internal static class Ui
         catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or IOException or InvalidOperationException) { }
     }
 
-    public static string When(DateTimeOffset value)
+    /// <summary>How dates and times are written, set with the language.</summary>
+    public static CultureInfo Formats { get; set; } = CultureInfo.CurrentCulture;
+
+    /// <summary>As the system writes them while it has the language of the program, else as that language does: German on an English system is not "Heute, 1:48 AM".</summary>
+    public static CultureInfo FormatsFor(string language, CultureInfo system) =>
+        system.TwoLetterISOLanguageName == language ? system : CultureInfo.GetCultureInfo(language == MatLanguage.German ? "de-DE" : "en-GB");
+
+    public static string When(DateTimeOffset value) => When(value, Formats);
+
+    public static string When(DateTimeOffset value, CultureInfo formats)
     {
         var local = value.LocalDateTime;
-        var time = local.ToString("t", Culture);
+        var time = local.ToString("t", formats);
         return (DateTime.Today - local.Date).Days switch
         {
             0 => T("Heute, ", "Today, ") + time,
             1 => T("Gestern, ", "Yesterday, ") + time,
-            _ => local.ToString("d", Culture) + ", " + time
+            _ => local.ToString("d", formats) + ", " + time
         };
     }
 

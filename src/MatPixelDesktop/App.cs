@@ -105,10 +105,15 @@ public sealed class App : Application
         MatAppMenu.Install(this, ProductName, about: () => ShowWindow().ShowInfo(), settings: () => ShowWindow().ShowPlace(MainWindow.Place.Settings), quit: Quit);
     }
 
+    private static System.Globalization.CultureInfo? _system;
+
     /// <summary>Before the first text is made.</summary>
     public static void UseLanguage(string setting)
     {
+        // Apply replaces it.
+        _system ??= System.Globalization.CultureInfo.CurrentCulture;
         MatLanguage.Apply(setting.Length > 0 ? setting : null);
+        Ui.Formats = Ui.FormatsFor(MatLanguage.Code, _system);
         CoreLanguage.IsGerman = MatLanguage.IsGerman;
     }
 

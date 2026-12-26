@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Automation;
@@ -38,6 +39,17 @@ public sealed class WindowTests
         catch (NullReferenceException) { await Task.Delay(500); }
         // Thrown out here: a session that ends with an exception may wait for ever.
         if (wrong is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(wrong);
+    }
+
+    [Theory]
+    [InlineData("de", "de-AT", "de-AT"), InlineData("en", "en-US", "en-US"), InlineData("de", "en-US", "de-DE"), InlineData("en", "de-DE", "en-GB")]
+    public void Times_look_as_at_the_system_while_it_has_the_language(string language, string system, string formats)
+    {
+        var culture = Ui.FormatsFor(language, CultureInfo.GetCultureInfo(system));
+        Assert.Equal(formats, culture.Name);
+        var today = Ui.When(new DateTimeOffset(DateTime.Today.AddHours(13).AddMinutes(48)), culture);
+        if (formats == "en-US") Assert.Matches(@", 1:48\sPM$", today);
+        else Assert.EndsWith(", 13:48", today);
     }
 
     [Theory]
@@ -115,6 +127,10 @@ public sealed class WindowTests
             core.Connect(shared);
             await Until(() => Tiles(window).Count == 8);
             await Until(() => Tiles(window).Skip(3).All(tile => tile.GetVisualDescendants().OfType<Image>().Any(image => image.Source is Bitmap)));
+            // The tiles scroll up to the lower and the right edge of the window, not to a line before them.
+            var start = window.Current!;
+            var scrolling = start.GetVisualDescendants().OfType<ScrollViewer>().First(viewer => viewer.IsEffectivelyVisible);
+            Assert.Equal(new Point(start.Bounds.Width, start.Bounds.Height), scrolling.TranslatePoint(new Point(scrolling.Bounds.Width, scrolling.Bounds.Height), start));
             await Shot(window, language, "3-start");
             window.ShowPlace(MainWindow.Place.Settings);
             await Until(() => Texts(window).Any(text => text.StartsWith(Say("Ordner · ", "Folder · "), StringComparison.Ordinal)));
