@@ -129,7 +129,7 @@ internal static class Hand
     {
         var (code, text) = key switch
         {
-            "enter" => (36, "\r"), "escape" => (53, "\u001b"), "a" => (0, key), "b" => (11, key), "c" => (8, key), "e" => (14, key), "j" => (38, key), "n" => (45, key), "v" => (9, key), "4" => (21, key), "2" => (19, key), "z" => (6, key),
+            "enter" => (36, "\r"), "escape" => (53, "\u001b"), "a" => (0, key), "b" => (11, key), "c" => (8, key), "e" => (14, key), "j" => (38, key), "n" => (45, key), "v" => (9, key), "4" => (21, key), "2" => (19, key), "0" => (29, key), "z" => (6, key),
             _ => throw new ArgumentException(key)
         };
         nuint flags = 0;
