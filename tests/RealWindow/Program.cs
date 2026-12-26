@@ -180,7 +180,8 @@ async Task HeadAsync()
     await Until(() => head.IsReady, "the menus are back");
 
     // In a field the same keys mean the text, and none of them reaches the picture.
-    await AskAsync("(() => { const field = document.querySelector('.mp-panel--colour input.mat-input'); field.focus(); field.value = '37'; return 'there'; })()");
+    // One of its own: on a small screen those of the editor are folded away.
+    await AskAsync("(() => { const field = document.createElement('input'); field.id = 'field'; field.style.setProperty('position', 'fixed'); field.style.setProperty('left', '60px'); field.style.setProperty('top', '60px'); document.body.append(field); field.focus(); field.value = '37'; return 'there'; })()");
     await Task.Delay(300);
     await Hand.KeyAsync("a", Hand.With.Main);
     await Hand.KeyAsync("c", Hand.With.Main);
@@ -188,7 +189,7 @@ async Task HeadAsync()
     await Task.Delay(400);
     await Until(async () => await window.Clipboard!.TryGetTextAsync() == "37", "in a field the keys select and copy its text");
     Check(await Layers() == 3, "and leaves the picture alone");
-    await AskAsync("document.activeElement.blur()");
+    await AskAsync("document.getElementById('field').remove()");
     await ToolsAsync();
     if (OperatingSystem.IsWindows()) await WindowsHeadAsync(head);
     await AskAsync("matpixel.setTool('hand')");
@@ -222,6 +223,8 @@ async Task ToolsAsync()
     await AskAsync("matpixel.setTool('select')");
     await Until(() => Find<NumberField>(bar).Any(one => one.IsEffectivelyVisible), "the selection has a number");
     var field = Find<NumberField>(bar).First(one => one.IsEffectivelyVisible);
+    field.BringIntoView();
+    await Task.Delay(100);
     await Hand.ClickAsync(field);
     await Until(() => field.IsFocused, "a click begins to write in it");
     await Hand.KeyAsync("a", Hand.With.Main);
@@ -242,6 +245,8 @@ async Task ToolsAsync()
     // A control that is not in the window says that it is visible, too.
     await Until(() => Find<NumberField>(bar).Any(one => one.IsEffectivelyVisible), "once more");
     field = Find<NumberField>(bar).First(one => one.IsEffectivelyVisible);
+    field.BringIntoView();
+    await Task.Delay(100);
     await Hand.ClickAsync(field);
     await Hand.KeyAsync("a", Hand.With.Main);
     await Hand.KeyAsync("2");
