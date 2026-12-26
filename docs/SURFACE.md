@@ -1,0 +1,74 @@
+# A native surface around the canvas
+
+Plan of 26 December 2026. Nothing of it is built yet.
+
+The program draws the header, the menus, the tools, the options, the right column and the dialogs itself. The canvas stays the page in the browser of the system: an experiment (branch `probe/native-canvas`, `probe/README.md`)
+showed the same pixels and hardly any gain from a native one. The editor in a browser keeps its own surface.
+
+## Who draws what
+
+What belongs to the picture and moves with it stays in the page: the circle of the brush, selections, frames and handles, writing text, the short bar at a selection, the zones to drop files on. Everything around it is native.
+
+| Part (`native` in the configuration) | Program | Today in the editor |
+| --- | --- | --- |
+| `head` | Menus (on a Mac in the menu bar of the system), open pictures, save, export, window buttons; the logo leads to the start page | `ui/bars.js`, header of `Editor.cshtml` |
+| `tools` | Tools, options of the tool, undo and redo, zoom | `ui/bars.js`, `ui/options.js` |
+| `side` | Colour, layers, history, menu of a layer | `ui/colour.js`, `ui/layers.js` |
+| `values` | Adjustments with histogram and curves, effects, filters: docked in the right column | `ui/card.js` |
+| `dialogs` | New, sizes, feather, export, rename, questions, keys, open and save with places, share a link, messages | `ui/dialogs.js`, `ui/browse.js`, `ui/share.js` |
+
+One header of 48 px and one row of 44 px, 92 px instead of 138. No ribbon (it costs the height of the picture), no command palette. Floating bars exist in the browser only: nothing of Avalonia lies above a native view.
+
+## One description, two surfaces
+
+The editor already keeps its surface as data: 86 commands (`COMMANDS`: text, icon, keys, can, checked), the tree of the menus (`mainMenu`), the options of every tool (`TOOLS`: slider, number, choice, list, toggle, font, button, hint), the limits (`SETTINGS`),
+the blend modes, adjustments, effects and filters. It sends this description, in the language of the program, and the program draws its own controls from it. A new command or slider in MatPixel therefore needs no change here; a new *kind* of control does.
+Icons come by name; those MatDesktop does not have are converted from the sprite of MatPixel.
+
+## The contract
+
+It is written into `docs/HOST.md` of MatPixel first. The channel stays: events from the program (`/host/events`), requests from the page. Neither side calls into the code of the other.
+
+- **Configuration:** the list of the parts the program draws. The page hides exactly these, so every step works on its own. Without the list the editor looks as it does today.
+- **Page to program:** the description once and after a change of language; after that only what changed: which commands can run and are checked, tool and values, colours and palette, pictures, layers, history, zoom, saving, the open adjustment with the counts of its histogram.
+  Small pictures of layers are asked for when their row is seen, with the revision of the layer as the name.
+- **Program to page:** run a command, choose a tool, set a value (while dragging or at the end), colour, change, move or activate a layer, go to a step of the history, choose a picture, zoom, the answer of a dialog.
+- **Values while dragging:** the next one goes out when the page has drawn the last one; what came between is dropped. Never a queue. The end of the drag always arrives and is one step of the history.
+- **Order:** every message carries a number; a state older than the last order does not move a control back under the hand.
+- **After a crash or a reload** the page sends the description and the whole state again. The program keeps nothing of its own but the width of the column.
+
+## Checked before
+
+Through the channel as it is today, 24 megapixels, 4 layers (branch `probe/native-surface`):
+
+| Question | Answer |
+| --- | --- |
+| There and back | median 0.5 ms (Mac mini), 0.7 ms (PC), 1.1 ms (GitHub): no WebSocket needed |
+| A slider until the page has drawn it | 16.7 ms on the Mac, 15.7 ms on GitHub, 31 ms on a PC whose Remote Desktop was disconnected |
+| Menus above the page (Windows) | lie above it, a click into the page closes them |
+| Keys after a click on a native control (Windows) | do not reach the page, even with `Focusable="False"`; they do after `Browser.TakeFocus()` |
+
+So the window hands the focus back after every click on a native part, except while somebody types into a field.
+
+## Steps
+
+After each one the whole program works and could be released. `main` only on the word of the owner.
+
+1. **One header.** Contract and channel, menus, pictures, save, export, keys. First of all: menus and focus on a Mac, which are not checked yet.
+2. **Tools and their options**, undo, redo, zoom.
+3. **Colour, layers, history**, with small pictures, dragging, groups, masks and the menu of a layer.
+4. **Values:** light, levels, curves, colour, mono, effects, filters.
+5. **Dialogs**, last the ones with places.
+6. **Mac and pen:** pressure and tilt from the program to the page (WKWebView does not report them), the end of the stroke up to the pointer, finish.
+
+The window appears at once; the page needs 1.7 to 4.7 seconds, until then its place shows a placeholder.
+
+## Tests
+
+- `tests/e2e` of MatPixel: a page that hides each part, and an editor without the list that looks the same as before. The description names every command, and every command of a menu exists.
+- Headless with `FakeBrowser`: every control sends the right order; pictures of every part, light and dark.
+- `RealWindow` in the CI on both systems: menu above the page, keys after a click, a crash of the page.
+
+## Not known yet
+
+- Menus and keys on a Mac (step 1), a real pen on both systems (step 6), hundreds of layers (step 3).

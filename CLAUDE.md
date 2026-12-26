@@ -62,6 +62,7 @@ tests/             MatPixelDesktop.Tests, EditorHost + e2e, RealWindow
 - **Sync** (`CloudSync`, collections `editor` and `connections`): the last writer wins. What arrives is no change of this computer and never goes out again; the same content is no change at all. Connections go
   without account and token, on another computer they wait for "Neu verbinden".
 - **A NAS may be slow or away:** no access to a file on the thread of the window; every error has a code of `HostProblem` and a sentence.
+- **The surface becomes native, step by step** (`docs/SURFACE.md`, a plan: no step begins without the word of the owner).
 - **The page is made from `Editor.cshtml` and `_LayoutEditor.cshtml`** by `EditorPage`. It knows the Razor expressions that are there today and throws at a new one: then teach it, in the same commit as the submodule.
 - **Nothing lies above the browser:** it is a native view. Questions are windows (`Dialog`), messages go to the start page.
 - The window may be hidden while the editor works (start page, tray): never stop the browser then. A page nobody sees gets no frames and slow timers: nothing the program waits for may need them.
