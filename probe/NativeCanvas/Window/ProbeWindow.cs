@@ -8,16 +8,20 @@ using Avalonia.Platform.Storage;
 using MatDesktop;
 using MatPixelDesktop;
 using NativeCanvas.Core;
+using Brush = NativeCanvas.Core.Brush;
 
 namespace NativeCanvas.Window;
 
-/// <summary>To try it with the hand: the same brush native and, on the other side of the switch, in the editor of today.</summary>
+internal enum Side { Direct, Control, Web }
+
+/// <summary>To try it with the hand: the same brush in a window of its own, in a control of Avalonia, and in the editor of today.</summary>
 internal sealed class ProbeWindow : Avalonia.Controls.Window
 {
     private static readonly string[] Colours = ["#1b1b1f", "#ff5470", "#ff9f1c", "#2ec4b6", "#3a86ff", "#8338ec", "#ffffff"];
     private readonly TextBlock _facts = Ui.Text("", wraps: true);
     private readonly Panel _stage = new();
     private readonly string _folder;
+    private readonly Dictionary<Side, (Control View, Easel Easel)> _native = [];
     private WebPane? _web;
     private double _slowest;
     private DateTime _since = DateTime.UtcNow;
@@ -28,23 +32,27 @@ internal sealed class ProbeWindow : Avalonia.Controls.Window
         Title = "MatPixel Messversuch";
         Icon = Ui.AppIcon;
         (Width, Height, MinWidth, MinHeight) = (1200, 780, 640, 480);
-        _stage.Children.Add(Canvas);
-        Canvas.Drawn += Tell;
-        var native = new RadioButton { Content = T("Nativ", "Native"), GroupName = "side", IsChecked = true };
-        var web = new RadioButton { Content = T("Web (heute)", "Web (today)"), GroupName = "side" };
-        web.IsCheckedChanged += async (_, _) => await ShowWebAsync(web.IsChecked == true);
+        var first = OperatingSystem.IsWindows() ? Side.Direct : Side.Control;
+        RadioButton Way(Side side, string name)
+        {
+            var button = new RadioButton { Content = name, GroupName = "side", IsChecked = side == first, IsVisible = side != Side.Direct || OperatingSystem.IsWindows() };
+            button.IsCheckedChanged += async (_, _) => { if (button.IsChecked == true) await ShowAsync(side); };
+            return _ways[side] = button;
+        }
+        var ways = new StackPanel { Children = { Way(Side.Direct, T("Nativ, eigenes Fenster", "Native, window of its own")), Way(Side.Control, T("Nativ, in Avalonia", "Native, in Avalonia")), Way(Side.Web, T("Web (heute)", "Web (today)")) } };
+        _ = ShowAsync(first);
         var side = new StackPanel
         {
             Spacing = 14, Margin = new Thickness(18),
             Children =
             {
-                Ui.Text(T("Zeichenfläche", "Canvas"), "MatText.Heading"), native, web, Ui.Text(T("Pinsel", "Brush"), "MatText.Heading"),
-                Row(T("Größe", "Size"), 1, 600, Canvas.Brush.Size, v => Canvas.Brush = Canvas.Brush with { Size = v }),
-                Row(T("Härte", "Hardness"), 0, 100, Canvas.Brush.Hardness * 100, v => Canvas.Brush = Canvas.Brush with { Hardness = v / 100 }),
-                Row(T("Deckkraft", "Opacity"), 1, 100, Canvas.Brush.Opacity * 100, v => Canvas.Brush = Canvas.Brush with { Opacity = v / 100 }),
+                Ui.Text(T("Zeichenfläche", "Canvas"), "MatText.Heading"), ways, Ui.Text(T("Pinsel", "Brush"), "MatText.Heading"),
+                Row(T("Größe", "Size"), 1, 600, _brush.Size, v => Use(_brush with { Size = v })),
+                Row(T("Härte", "Hardness"), 0, 100, _brush.Hardness * 100, v => Use(_brush with { Hardness = v / 100 })),
+                Row(T("Deckkraft", "Opacity"), 1, 100, _brush.Opacity * 100, v => Use(_brush with { Opacity = v / 100 })),
                 Swatches(), new WrapPanel
                 {
-                    Children = { Ui.Button("undo", T("Rückgängig", "Undo"), Canvas.Undo), Ui.Button("maximize", T("Einpassen", "Fit"), Canvas.Fit), Ui.Button("folder-open", T("Bild öffnen", "Open a picture"), async () => await OpenAsync()) }
+                    Children = { Ui.Button("undo", T("Rückgängig", "Undo"), () => Easel.Undo()), Ui.Button("maximize", T("Einpassen", "Fit"), () => Easel.Fit()), Ui.Button("folder-open", T("Bild öffnen", "Open a picture"), async () => await OpenAsync()) }
                 }, _facts
             }
         };
@@ -54,23 +62,44 @@ internal sealed class ProbeWindow : Avalonia.Controls.Window
         };
         KeyDown += (_, e) =>
         {
-            if (e.Key == Key.Z && (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0) Canvas.Undo();
+            if (e.Key == Key.Z && (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0 && _side != Side.Web) Easel.Undo();
         };
     }
 
-    public CanvasView Canvas { get; } = new();
+    private readonly Dictionary<Side, RadioButton> _ways = [];
+    private Brush _brush = new(40, 0.8) { Colour = (1, 0.33f, 0.44f) };
+    private Side _side;
+
+    /// <summary>The native canvas in front, or the last one that was.</summary>
+    public Easel Easel => _native[_side].Easel;
+    public Control View => _side == Side.Web ? _web! : _native[_side].View;
     public WebPane? Web => _web;
 
-    public async Task ShowWebAsync(bool isWeb)
+    public void Use(Brush brush)
     {
-        if (isWeb && _web is null)
+        _brush = brush;
+        foreach (var (_, easel) in _native.Values) easel.Brush = brush;
+    }
+
+    public async Task ShowAsync(Side side)
+    {
+        if (side == Side.Web && _web is null)
         {
             _web = new WebPane(_folder);
             _stage.Children.Add(_web);
             await _web.StartAsync();
         }
-        if (_web is not null) _web.IsVisible = isWeb;
-        Canvas.IsVisible = !isWeb;
+        if (side != Side.Web && !_native.ContainsKey(side))
+        {
+            var easel = new Easel { Brush = _brush };
+            easel.Drawn += Tell;
+            Control view = side == Side.Direct && OperatingSystem.IsWindows() ? new DirectView(easel) : new CanvasView(easel);
+            _native[side] = (view, easel);
+            _stage.Children.Add(view);
+        }
+        (_side, _ways[side].IsChecked) = (side, true);
+        foreach (var (key, (view, _)) in _native) view.IsVisible = key == side;
+        if (_web is not null) _web.IsVisible = side == Side.Web;
     }
 
     private Control Row(string name, double least, double most, double value, Action<double> changed)
@@ -92,10 +121,10 @@ internal sealed class ProbeWindow : Avalonia.Controls.Window
         foreach (var colour in Colours.Select(Color.Parse))
         {
             var button = new Button { Width = 28, Height = 28, Margin = new Thickness(0, 0, 6, 0), Background = new SolidColorBrush(colour), CornerRadius = new CornerRadius(14) };
-            button.Click += (_, _) => Canvas.Brush = Canvas.Brush with { Colour = (colour.R / 255f, colour.G / 255f, colour.B / 255f), IsErasing = false };
+            button.Click += (_, _) => Use(_brush with { Colour = (colour.R / 255f, colour.G / 255f, colour.B / 255f), IsErasing = false });
             row.Children.Add(button);
         }
-        row.Children.Add(Ui.Button("eraser", T("Radierer", "Eraser"), () => Canvas.Brush = Canvas.Brush with { IsErasing = true }));
+        row.Children.Add(Ui.Button("eraser", T("Radierer", "Eraser"), () => Use(_brush with { IsErasing = true })));
         return row;
     }
 
@@ -104,17 +133,18 @@ internal sealed class ProbeWindow : Avalonia.Controls.Window
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { FileTypeFilter = [FilePickerFileTypes.ImageAll] });
         if (files.Count == 0) return;
         await using var stream = await files[0].OpenReadAsync();
-        if (Pictures.Load(stream) is { } document) Canvas.Show(document);
+        if (Pictures.Load(stream) is { } document) Easel.Show(document);
     }
 
     private void Tell()
     {
-        _slowest = Math.Max(_slowest, Canvas.FrameMs);
+        if (_side == Side.Web) return;
+        _slowest = Math.Max(_slowest, Easel.FrameMs);
         if (DateTime.UtcNow - _since < TimeSpan.FromMilliseconds(250)) return;
-        var pointer = Canvas.Pointer switch { PointerType.Pen => T("Stift", "Pen"), PointerType.Touch => T("Finger", "Finger"), _ => T("Maus", "Mouse") };
-        _facts.Text = Canvas.Problem ?? $"{Canvas.Document.Width} × {Canvas.Document.Height}, {Canvas.Document.Layers.Length} {T("Ebenen", "layers")}, {Canvas.Zoom * 100:0} %\n" +
-            $"{T("Bild gerechnet in", "Frame made in")} {_slowest:0.0} ms\n{pointer}, {T("Druck", "pressure")} {Canvas.Pressure * 100:0} %, {T("Neigung", "tilt")} {Canvas.Tilt.X:0}°/{Canvas.Tilt.Y:0}°\n" +
-            $"{Canvas.PointsPerEvent} {T("Punkte je Ereignis", "points per event")}\n{Canvas.Card}";
+        var pointer = Easel.Pointer switch { PointerType.Pen => T("Stift", "Pen"), PointerType.Touch => T("Finger", "Finger"), _ => T("Maus", "Mouse") };
+        _facts.Text = Easel.Problem ?? $"{Easel.Document.Width} × {Easel.Document.Height}, {Easel.Document.Layers.Length} {T("Ebenen", "layers")}, {Easel.Zoom * 100:0} %\n" +
+            $"{T("Bild gerechnet in", "Frame made in")} {_slowest:0.0} ms\n{pointer}, {T("Druck", "pressure")} {Easel.Pressure * 100:0} %, {T("Neigung", "tilt")} {Easel.Tilt.X:0}°/{Easel.Tilt.Y:0}°\n" +
+            $"{Easel.PointsPerEvent} {T("Punkte je Ereignis", "points per event")}\n{Easel.Card}";
         (_slowest, _since) = (0, DateTime.UtcNow);
     }
 }

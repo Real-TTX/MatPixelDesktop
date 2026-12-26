@@ -33,28 +33,28 @@ internal static class Latency
         public override string ToString() => $"{Side} ({Eye}): follow {Stats(Follow)}; first touch {Stats(Touch)}; missed {Missed}";
     }
 
-    public static async Task<Result> RunAsync(ProbeWindow window, bool isWeb, bool isPen)
+    public static async Task<Result> RunAsync(ProbeWindow window, Side side, bool isPen)
     {
-        var (handle, left, top) = await PrepareAsync(window, isWeb);
-        var name = $"{(isWeb ? "web" : "native")}-{(isPen ? "pen" : "mouse")}";
+        var (handle, left, top) = await PrepareAsync(window, side);
+        var name = $"{side.ToString().ToLowerInvariant()}-{(isPen ? "pen" : "mouse")}";
         var result = await Task.Run(() =>
         {
             using Hand hand = isPen ? new Hand.Pen() : new Hand.Mouse(handle);
             return Watch(name, hand, left, top);
         });
         await EndAsync(window, name);
-        return result;
+        return side == Side.Web ? result : result with { Eye = $"{result.Eye}, last frame {window.Easel.FrameMs:0.0} ms" };
     }
 
     /// <summary>One stroke with a pressure that grows, and what arrived of it: the kind of pointer, the pressures and the tilt.</summary>
-    public static async Task<string> PressureAsync(ProbeWindow window, bool isWeb)
+    public static async Task<string> PressureAsync(ProbeWindow window, Side side)
     {
-        var (_, left, top) = await PrepareAsync(window, isWeb);
+        var (_, left, top) = await PrepareAsync(window, side);
         var heard = new List<string>();
-        void Hear() => heard.Add($"{window.Canvas.Pointer} {window.Canvas.Pressure:0.00} {window.Canvas.Tilt.X:0}/{window.Canvas.Tilt.Y:0} x{window.Canvas.PointsPerEvent}");
-        if (isWeb)
+        void Hear() => heard.Add($"{window.Easel.Pointer} {window.Easel.Pressure:0.00} {window.Easel.Tilt.X:0}/{window.Easel.Tilt.Y:0} x{window.Easel.PointsPerEvent}");
+        if (side == Side.Web)
             await window.Web!.AskAsync("(window.heard = [], document.addEventListener('pointermove', (e) => window.heard.push(`${e.pointerType} ${e.pressure.toFixed(2)} ${e.tiltX}/${e.tiltY} x${e.getCoalescedEvents().length}`), true), 'ok')");
-        else window.Canvas.Heard += Hear;
+        else window.Easel.Heard += Hear;
         await Task.Run(() =>
         {
             using var hand = new Hand.Pen();
@@ -69,35 +69,39 @@ internal static class Latency
             hand.Up(left + 480, top + 200);
         });
         await Task.Delay(500);
-        window.Canvas.Heard -= Hear;
-        var list = isWeb ? (await window.Web!.AskAsync("window.heard.filter((l) => !l.includes(' 0.00 ')).join(', ')")).Split(", ") : heard.Where(l => !l.Contains(" 0.00 ") && !l.Contains(" 0,00 ")).ToArray();
-        var name = $"{(isWeb ? "web" : "native")}-pressure";
+        if (side != Side.Web) window.Easel.Heard -= Hear;
+        var list = side == Side.Web ? (await window.Web!.AskAsync("window.heard.filter((l) => !l.includes(' 0.00 ')).join(', ')")).Split(", ") : heard.Where(l => !l.Contains(" 0.00 ") && !l.Contains(" 0,00 ")).ToArray();
+        var name = $"{side.ToString().ToLowerInvariant()}-pressure";
         await EndAsync(window, name);
-        return $"{name}: {list.Length} events for 240 points, first {list.FirstOrDefault()}, middle {list.ElementAtOrDefault(list.Length / 2)}, last {list.LastOrDefault()}";
+        var points = list.Sum(l => int.Parse(l[(l.LastIndexOf((char)120) + 1)..], System.Globalization.CultureInfo.InvariantCulture));
+        return $"{name}: {points} of 240 points in {list.Length} events, first {list.FirstOrDefault()}, middle {list.ElementAtOrDefault(list.Length / 2)}, last {list.LastOrDefault()}";
     }
 
-    private static async Task<(nint Handle, int Left, int Top)> PrepareAsync(ProbeWindow window, bool isWeb)
+    private static async Task<(nint Handle, int Left, int Top)> PrepareAsync(ProbeWindow window, Side side)
     {
         // As much of the window as the screen has room for.
         var room = window.Screens.Primary!.WorkingArea;
         window.Position = room.Position;
         (window.Width, window.Height) = (Math.Min(1200, room.Width / window.RenderScaling), Math.Min(780, (room.Height - 40) / window.RenderScaling));
         window.Topmost = true;
-        await window.ShowWebAsync(isWeb);
+        await window.ShowAsync(side);
         const int width = 6000, height = 4000;
-        if (isWeb) await PaperAsync(window.Web!, width, height);
+        if (side == Side.Web) await PaperAsync(window.Web!, width, height);
         else
         {
-            window.Canvas.Brush = new Brush(Radius * 2) { Colour = (0, 0, 0) };
-            window.Canvas.Show(Document.Paper(width, height, 4), new View(1, -2000, -1500));
+            window.Use(new Brush(Radius * 2) { Colour = (0, 0, 0) });
+            await Task.Delay(500);
+            window.Easel.Show(Document.Paper(width, height, 4), new View(1, -2000, -1500));
         }
         await Task.Delay(1200);
-        var stage = isWeb ? (Control)window.Web! : window.Canvas;
+        var stage = window.View;
         var corner = stage.PointToScreen(new Point(0, 0));
         var size = new PixelSize((int)(stage.Bounds.Width * window.RenderScaling), (int)(stage.Bounds.Height * window.RenderScaling));
         var handle = window.TryGetPlatformHandle()!.Handle;
         // The middle of the stage: there is paper on both sides of the switch.
-        return (isWeb ? PageOf(handle) : handle, corner.X + size.Width / 2 - Step * PerRow / 2, corner.Y + size.Height / 2 - 40 * Rows);
+        if (side == Side.Web) handle = PageOf(handle);
+        if (stage is DirectView direct) handle = direct.Handle;
+        return (handle, corner.X + size.Width / 2 - Step * PerRow / 2, corner.Y + size.Height / 2 - 40 * Rows);
     }
 
     private static async Task EndAsync(ProbeWindow window, string name)
@@ -156,7 +160,7 @@ internal static class Latency
             while (eye.IsExact && eye.Next(x, y, 0) is not null) { }
             var start = Stopwatch.GetTimestamp();
             act();
-            while (Stopwatch.GetElapsedTime(start) < TimeSpan.FromMilliseconds(400))
+            while (Stopwatch.GetElapsedTime(start) < TimeSpan.FromMilliseconds(eye.Problem is null ? 400 : 30))
                 if (eye.Next(x, y, 50) is { } seen && (seen.Colour & 0xFF) < 100 && seen.Ticks >= start)
                 {
                     times.Add(Stopwatch.GetElapsedTime(start, seen.Ticks).TotalMilliseconds);

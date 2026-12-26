@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using MatDesktop;
 using MatPixelDesktop;
@@ -38,6 +39,10 @@ internal sealed class ProbeApp : Application
                     Console.WriteLine("WRONG: " + exception);
                     Code = 1;
                 }
+                // The browser ends with its window; only then the program.
+                desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                window.Close();
+                await Task.Delay(800);
                 desktop.Shutdown(Code);
             };
         }

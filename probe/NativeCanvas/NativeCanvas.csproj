@@ -4,6 +4,8 @@
   <PropertyGroup>
     <TargetFramework>$(DesktopTargetFramework)</TargetFramework>
     <OutputType>Exe</OutputType>
+    <!-- The program it takes its browser from is no library. -->
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
     <IsPackable>false</IsPackable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>NativeCanvas</RootNamespace>
@@ -17,6 +19,7 @@
     <Using Include="MatDesktop.MatLanguage" Static="true" />
     <EmbeddedResource Include="Core\shaders.json" LogicalName="shaders.json" />
     <ProjectReference Include="..\..\src\MatPixelDesktop\MatPixelDesktop.csproj" />
+    <EmbeddedResource Include="../../external/MatPixel/tests/e2e/speed-page.js" LogicalName="speed-page.js" />
   </ItemGroup>
 
 </Project>

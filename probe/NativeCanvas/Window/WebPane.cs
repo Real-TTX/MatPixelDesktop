@@ -48,6 +48,24 @@ internal sealed class WebPane : Panel, IEditorHost
         return "no answer";
     }
 
+    /// <summary>The measurement of the web editor, run in this page.</summary>
+    public async Task<string> SpeedAsync(int layers)
+    {
+        using var file = new StreamReader(typeof(WebPane).Assembly.GetManifestResourceStream("speed-page.js")!);
+        await Browser!.RunAsync($$"""
+            (() => {
+              {{await file.ReadToEndAsync()}}
+              window.speed = null;
+              measure({ layers: {{layers}} }).then((made) => { window.speed = made; }, (error) => { window.speed = { error: String(error) }; });
+            })()
+            """);
+        while (await AskAsync("window.speed ? 1 : 0", 60) != "1") await Task.Delay(500);
+        var lines = new List<string>();
+        for (var i = 0; await AskAsync($"Object.keys(window.speed)[{i}]") is not "undefined" and var name; i++)
+            lines.Add($"  {name}: {await AskAsync($"JSON.stringify(Object.values(window.speed)[{i}])")}");
+        return string.Join("\n", lines);
+    }
+
     private EditorState? _state;
 
     public void Report(EditorState state) => _state = state;
