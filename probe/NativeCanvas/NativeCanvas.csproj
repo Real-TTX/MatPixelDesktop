@@ -4,6 +4,7 @@
   <PropertyGroup>
     <TargetFramework>$(DesktopTargetFramework)</TargetFramework>
     <OutputType>Exe</OutputType>
+    <OutputType Condition="'$(WithoutConsole)' == 'true'">WinExe</OutputType>
     <!-- The program it takes its browser from is no library. -->
     <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
     <IsPackable>false</IsPackable>

@@ -64,6 +64,7 @@ internal sealed unsafe class DirectView : NativeControlHost
     private readonly delegate* unmanaged<nint, nint, nint, nint, int> _makeCurrent = (delegate* unmanaged<nint, nint, nint, nint, int>)Need("eglMakeCurrent");
     private readonly delegate* unmanaged<nint, nint, int> _swap = (delegate* unmanaged<nint, nint, int>)Need("eglSwapBuffers");
     private nint _display, _context, _surface;
+    private (int W, int H) _size;
 
     public DirectView(Easel easel)
     {
@@ -129,8 +130,13 @@ internal sealed unsafe class DirectView : NativeControlHost
         GetClientRect(Handle, out var box);
         if (box.Right < 1 || box.Bottom < 1) return;
         _makeCurrent(_display, _surface, _surface, _context);
-        _easel.Draw(0, box.Right, box.Bottom, TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
-        _swap(_display, _surface);
+        // The picture gets the new size of the window when it is shown, and is empty then: after a change it is drawn once more.
+        for (var times = _size == (box.Right, box.Bottom) ? 1 : 2; times > 0; times--)
+        {
+            _easel.Draw(0, box.Right, box.Bottom, TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
+            _swap(_display, _surface);
+        }
+        _size = (box.Right, box.Bottom);
         _makeCurrent(_display, 0, 0, 0);
         _reading.IsEnabled = _easel.IsReading;
     }

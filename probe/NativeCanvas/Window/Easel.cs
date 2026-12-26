@@ -15,6 +15,8 @@ internal sealed class Easel
     private Gpu? _gpu;
     private Engine? _engine;
     private View? _view;
+    /// <summary>The size the picture was fitted into; null when somebody chose the view.</summary>
+    private (int W, int H)? _fitted;
     private (double X, double Y)? _hand;
     private bool _isDown;
 
@@ -64,7 +66,11 @@ internal sealed class Easel
         _clock.Restart();
         foreach (var work in _work) work();
         _work.Clear();
-        _view ??= View.Fit(Document.Width, Document.Height, new Area(24, 24, Math.Max(1, w - 48), Math.Max(1, h - 48)));
+        if (_view is null || _fitted is { } size && size != (w, h))
+        {
+            _view = View.Fit(Document.Width, Document.Height, new Area(24, 24, Math.Max(1, w - 48), Math.Max(1, h - 48)));
+            _fitted = (w, h);
+        }
         _engine.View = _view.Value;
         _engine.Ratio = scale;
         var desk = MatTheme.ToColor(MatTheme.ColorOf("--mat-bg"));
@@ -78,7 +84,7 @@ internal sealed class Easel
     public void Show(Document document, View? view = null)
     {
         _back.Clear();
-        _view = view;
+        (_view, _fitted) = (view, null);
         Use(document);
     }
 
@@ -103,7 +109,7 @@ internal sealed class Easel
     public void ZoomAt(double by, double x, double y)
     {
         if (_view is not { } view) return;
-        _view = view.ZoomAt(view.Z * by, x, y);
+        (_view, _fitted) = (view.ZoomAt(view.Z * by, x, y), null);
         Changed?.Invoke();
     }
 
@@ -136,7 +142,7 @@ internal sealed class Easel
         if (_hand is { } from && _view is { } view)
         {
             _view = view with { X = Math.Round(view.X + last.X - from.X), Y = Math.Round(view.Y + last.Y - from.Y) };
-            _hand = (last.X, last.Y);
+            (_hand, _fitted) = ((last.X, last.Y), null);
         }
         else if (_isDown)
         {

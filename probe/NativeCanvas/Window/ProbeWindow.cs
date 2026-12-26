@@ -52,7 +52,7 @@ internal sealed class ProbeWindow : Avalonia.Controls.Window
                 Row(T("Deckkraft", "Opacity"), 1, 100, _brush.Opacity * 100, v => Use(_brush with { Opacity = v / 100 })),
                 Swatches(), new WrapPanel
                 {
-                    Children = { Ui.Button("undo", T("Rückgängig", "Undo"), () => Easel.Undo()), Ui.Button("maximize", T("Einpassen", "Fit"), () => Easel.Fit()), Ui.Button("folder-open", T("Bild öffnen", "Open a picture"), async () => await OpenAsync()) }
+                    Children = { Ui.Button("undo", T("Rückgängig", "Undo"), () => Easel.Undo()), Ui.Button("image", T("Einpassen", "Fit"), () => Easel.Fit()), Ui.Button("folder-open", T("Bild öffnen", "Open a picture"), async () => await OpenAsync()) }
                 }, _facts
             }
         };
@@ -125,7 +125,7 @@ internal sealed class ProbeWindow : Avalonia.Controls.Window
             button.Click += (_, _) => Use(_brush with { Colour = (colour.R / 255f, colour.G / 255f, colour.B / 255f), IsErasing = false });
             row.Children.Add(button);
         }
-        row.Children.Add(Ui.Button("eraser", T("Radierer", "Eraser"), () => Use(_brush with { IsErasing = true })));
+        row.Children.Add(Ui.Button("clear-format", T("Radierer", "Eraser"), () => Use(_brush with { IsErasing = true })));
         return row;
     }
 

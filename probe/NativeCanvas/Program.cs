@@ -14,7 +14,7 @@ internal static class Program
     // NativeCanvas web-speed [layers …]     the same for the page in the browser of the system
     // NativeCanvas web-pixels <folder>      the same pictures from the page in the browser of the system
     // NativeCanvas start (direct|control|web) [empty]   how long until the canvas is there, and its memory
-    // NativeCanvas latency (direct|control|web)-(mouse|pen|pressure|fast) …   from the hand to the screen, in a window (Windows); a pen moves the pointer of the person
+    // NativeCanvas latency (direct|control|web)-(mouse|pen|pressure|fast) …   from the hand to the screen, in a window; on Windows a pen moves the pointer of the person
     // NativeCanvas pixels <folder>          pictures to compare with the web editor (web/pixels.mjs)
     [STAThread]
     public static int Main(string[] args)
