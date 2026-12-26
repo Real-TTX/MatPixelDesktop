@@ -231,6 +231,42 @@ public sealed class WindowTests
         });
     }
 
+    [Theory]
+    [InlineData(false), InlineData(true)]
+    public async Task Windows_logs_off_whether_the_window_is_there_or_in_the_tray(bool isInTray)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        await using var app = new TestApp();
+        await InWindowAsync(async () =>
+        {
+            FakeBrowser.Last = null;
+            Browsers.Make = options => new FakeBrowser(options);
+            var core = app.Core;
+            core.Session = new EditorState { Name = "Sommer", Pictures = 1, Unsaved = 1 };
+            core.Settings.Update(settings => settings with { MinimizesToTray = isInTray });
+            using var updater = new Updater(core);
+            var window = new MainWindow(core, updater);
+            var isClosed = false;
+            window.Closed += (_, _) => isClosed = true;
+            window.Show();
+            await Until(() => FakeBrowser.Last?.Page is not null);
+            var page = FakeBrowser.Last!.Page!;
+            if (isInTray)
+            {
+                window.Close();
+                await Until(() => !window.IsVisible);
+                Assert.False(isClosed);
+            }
+            LogOff(window);
+            // At once, and the editor could store what is open before.
+            Assert.True(isClosed);
+            Assert.Contains(page.Events, item => item.Name == "close");
+        });
+    }
+
+    /// <summary>What Avalonia does with every window when Windows logs off.</summary>
+    private static void LogOff(Window window) => typeof(Window).GetMethod("CloseCore", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(window, [WindowCloseReason.ApplicationShutdown, false, false]);
+
     [Fact]
     public Task The_setup_asks_what_installer_json_offers() => OperatingSystem.IsWindows() ? SetupAsync() : Task.CompletedTask;
 
