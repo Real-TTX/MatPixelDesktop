@@ -17,7 +17,8 @@ internal sealed class ColourWheel : Held
 
     public ColourWheel()
     {
-        (Minimum, Maximum, Focusable, Width, Height, Cursor) = (0, 360, false, 112, 112, new Cursor(StandardCursorType.Cross));
+        // At the rim half of the knob lies outside.
+        (Minimum, Maximum, Focusable, Width, Height, ClipToBounds, Cursor) = (0, 360, false, 112, 112, false, new Cursor(StandardCursorType.Cross));
     }
 
     public Hsv Colour

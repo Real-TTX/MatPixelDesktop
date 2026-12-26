@@ -255,6 +255,7 @@ public sealed class SideTests
 
             // The history.
             window.UseTheme("dark");
+            await page.PostAsync("/host/native/tool", Tool(n, "#00ff00"));
             await Shot(window, language, "35-side-dark");
             var tabs = side.GetVisualDescendants().OfType<TabControl>().Single();
             tabs.SelectedIndex = 1;
