@@ -1,0 +1,26 @@
+using Avalonia.Threading;
+using MatPixelDesktop.Core.Editor;
+using MatPixelDesktop.Core.Models;
+
+namespace MatPixelDesktop;
+
+/// <summary>What the editor asks of the window, from the threads of its service to the one of the window.</summary>
+internal sealed class EditorHost(MainWindow window) : IEditorHost
+{
+    public Task<IReadOnlyList<string>> PickToOpenAsync(bool isLayer) => Dispatcher.UIThread.InvokeAsync(() => window.PickAsync(isLayer ? T("Als Ebene einfügen", "Insert as a layer") : T("Bild öffnen", "Open picture"), isMultiple: true));
+
+    public Task<string?> PickToSaveAsync(string name, string type) => Dispatcher.UIThread.InvokeAsync(() => window.PickToSaveAsync(name, type));
+
+    public async Task<byte[]?> ReadClipboardAsync() => await Dispatcher.UIThread.InvokeAsync(window.ReadClipboard) is { } rest ? await rest() : null;
+
+    public async Task WriteClipboardAsync(byte[] png)
+    {
+        // Only Windows needs the old kind of bitmap.
+        var dib = OperatingSystem.IsWindows() ? await Task.Run(() => Core.Imaging.Dib.FromPng(png)) : null;
+        await Dispatcher.UIThread.InvokeAsync(() => window.WriteClipboard(png, dib));
+    }
+
+    public void Report(EditorState state) => Ui.Post(() => window.OnState(state));
+
+    public void Show(HostPage page) => Ui.Post(() => window.OnShow(page));
+}

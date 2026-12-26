@@ -1,0 +1,136 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Platform.Storage;
+using MatDesktop;
+using MatPixelDesktop.Controls;
+using MatPixelDesktop.Core.Storage;
+
+namespace MatPixelDesktop.Pages;
+
+/// <summary>What to begin with: a new picture, a file, the clipboard, the last pictures and the newest of the connected folders.</summary>
+internal sealed class StartPage : Page
+{
+    private const int Recent = 12, Newest = 8;
+    private readonly TilePanel _recent = new();
+    private readonly StackPanel _recentPart, _folders = new() { Spacing = 30 };
+    private string _shown = "";
+
+    public StartPage(MainWindow window) : base(window, T("Womit möchtest du beginnen?", "What do you want to begin with?"))
+    {
+        var control = OperatingSystem.IsMacOS() ? "⌘ " : T("Strg+", "Ctrl+");
+        var beginnings = new TilePanel { MinTileWidth = 220 };
+        beginnings.Children.Add(Beginning("file-new", T("Neues Bild", "New picture"), control + "N", () => _ = Window.NewAsync()));
+        beginnings.Children.Add(Beginning("folder-open", T("Öffnen", "Open"), control + "O", () => _ = Window.PickToOpenAsync()));
+        beginnings.Children.Add(Beginning("paste", T("Aus der Zwischenablage", "From the clipboard"), control + "V", () => _ = Window.PasteAsync()));
+        _recentPart = Part(T("Zuletzt verwendet", "Recently used"), Ui.Link(T("Liste leeren", "Clear the list"), window.Core.Files.LeaveAll), _recent);
+        _recentPart.IsVisible = false;
+        Frame.Body = new ScrollViewer
+        {
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = new StackPanel { Spacing = 30, Margin = new Thickness(2, 2, 14, 20), Children = { beginnings, _recentPart, _folders } }
+        };
+        DragDrop.SetAllowDrop(this, true);
+        Background = Brushes.Transparent;
+        AddHandler(DragDrop.DragOverEvent, (_, e) => e.DragEffects = e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None);
+        AddHandler(DragDrop.DropEvent, (_, e) => _ = Window.OpenAsync([.. (e.DataTransfer.TryGetFiles() ?? []).Select(file => file.TryGetLocalPath()).OfType<string>()]));
+    }
+
+    private static Tile Beginning(string icon, string name, string key, Action begin) =>
+        new(name, key, new MatIcon { Icon = icon, Size = 30 }.Use(MatIcon.ForegroundProperty, "Mat.AccentText"), begin) { PictureHeight = 92 };
+
+    private static StackPanel Part(string title, Control? right, Control content)
+    {
+        var heading = Ui.Text(title, "MatText.SectionTitle", wraps: false);
+        heading.VerticalAlignment = VerticalAlignment.Center;
+        var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { heading } };
+        if (right is not null)
+        {
+            Grid.SetColumn(right, 1);
+            line.Children.Add(right);
+        }
+        return new StackPanel { Spacing = 12, Children = { line, content } };
+    }
+
+    public override void Refresh()
+    {
+        var files = Window.Core.Files;
+        var recent = files.Recent(Recent);
+        var isGerman = IsGerman;
+        // The same tiles are not made anew: their pictures would flicker.
+        var now = string.Join('\n', recent.Select(file => $"{file.Id} {file.Used} {file.Stamp} {(File.Exists(files.PreviewOf(file.Id)) ? File.GetLastWriteTimeUtc(files.PreviewOf(file.Id)).Ticks : 0)}")) + isGerman;
+        if (now != _shown)
+        {
+            _shown = now;
+            _recentPart.IsVisible = recent.Count > 0;
+            _recent.Children.Clear();
+            _recent.Children.AddRange(recent.Select(file => TileOf(file.Path, Ui.When(file.Used!.Value), () => Preview(files, file.Id, file.Path), Ui.MenuItem("x", T("Aus der Liste nehmen", "Take from the list"), () => files.Leave(file.Id)))));
+        }
+        var folders = Window.Core.Folders;
+        var parts = _folders.Children.OfType<FolderPart>().ToList();
+        if (!parts.Select(part => part.Folder).SequenceEqual(folders))
+        {
+            _folders.Children.Clear();
+            _folders.Children.AddRange(parts = [.. folders.Select(folder => new FolderPart(this, folder))]);
+        }
+        foreach (var part in parts) _ = part.FillAsync();
+    }
+
+    /// <summary>The one the editor has made, else one of the file.</summary>
+    private byte[]? Preview(FileStore files, string id, string path) => File.Exists(files.PreviewOf(id)) ? File.ReadAllBytes(files.PreviewOf(id)) : Window.Core.Previews.Of(path);
+
+    private Tile TileOf(string path, string detail, Func<byte[]?> preview, params MenuItem[] more)
+    {
+        var empty = new MatIcon { Icon = "image", Size = 30, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }.Use(MatIcon.ForegroundProperty, "Mat.TextFaint");
+        var tile = new Tile(Path.GetFileName(path), detail, new Picture(preview, empty), () => _ = Window.OpenAsync([path]),
+            () => [Ui.MenuItem("folder-open", OperatingSystem.IsMacOS() ? T("Im Finder zeigen", "Show in Finder") : T("Im Explorer zeigen", "Show in Explorer"), () => Ui.ShowInFolder(path)), .. more]);
+        ToolTip.SetTip(tile, path);
+        return tile;
+    }
+
+    /// <summary>The newest pictures of one connected folder, or why there are none.</summary>
+    private sealed class FolderPart : StackPanel
+    {
+        private readonly StartPage _page;
+        private readonly TilePanel _tiles = new();
+        private readonly TextBlock _sentence = Ui.Text("", "MatText.Muted");
+        private IReadOnlyList<FolderPicture>? _shown;
+
+        public FolderPart(StartPage page, PictureFolder folder)
+        {
+            (_page, Folder) = (page, folder);
+            _sentence.IsVisible = false;
+            Children.Add(Part(folder.Name, Ui.Link(T("Mehr aus diesem Ordner", "More from this folder"), () => _ = page.Window.PickToOpenAsync(folder.Path)), new Panel { Children = { _tiles, _sentence } }));
+        }
+
+        public PictureFolder Folder { get; }
+
+        public async Task FillAsync()
+        {
+            try
+            {
+                var pictures = await Folder.NewestAsync(Newest);
+                Say(pictures.Count == 0 ? T("Hier sind noch keine Bilder.", "There are no pictures here yet.") : null);
+                if (_shown is not null && _shown.SequenceEqual(pictures)) return;
+                _shown = pictures;
+                _tiles.Children.Clear();
+                _tiles.Children.AddRange(pictures.Select(picture => _page.TileOf(picture.Path, Ui.When(picture.Changed), () => _page.Window.Core.Previews.Of(picture.Path))));
+            }
+            catch (HostProblem problem)
+            {
+                _shown = null;
+                _tiles.Children.Clear();
+                Say(problem.Code == HostProblem.Gone ? T("Diesen Ordner gibt es nicht mehr.", "This folder is no longer there.") : problem.Text);
+            }
+        }
+
+        private void Say(string? sentence)
+        {
+            _sentence.Text = sentence;
+            _sentence.IsVisible = sentence is not null;
+        }
+    }
+}

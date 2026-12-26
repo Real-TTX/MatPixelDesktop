@@ -1,0 +1,114 @@
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using Avalonia.Controls;
+using Avalonia.Platform;
+using static MatPixelDesktop.Browser.ObjectiveC;
+
+namespace MatPixelDesktop.Browser;
+
+/// <summary>WKWebView (Safari's engine) as a native view, without a binding library.</summary>
+internal sealed class WebKitBrowser(BrowserOptions options) : NativeControlHost, IBrowser
+{
+    private static IntPtr _delegateType;
+    /// <summary>There is one editor, and macOS calls a function without an object of .NET.</summary>
+    private static WebKitBrowser? _only;
+    private readonly TaskCompletionSource _isMade = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private IntPtr _view, _delegate;
+
+    public Control Control => this;
+    public event Action? Crashed;
+    /// <summary>WebKit ends a page by itself that uses too much; it never tells of one that only takes long.</summary>
+    public event Action? Stuck { add { } remove { } }
+
+    public async Task StartAsync()
+    {
+        await _isMade.Task;
+        // From macOS 13.3 on Safari's inspector opens only what allows it.
+        if (options.IsDeveloper && Knows(_view, "setInspectable:")) SendVoid(_view, Selector("setInspectable:"), true);
+    }
+
+    public void Navigate(Uri address)
+    {
+        if (_view == IntPtr.Zero) return;
+        var url = Send(Class("NSURL"), Selector("URLWithString:"), Text(address.AbsoluteUri));
+        Send(_view, Selector("loadRequest:"), Send(Class("NSURLRequest"), Selector("requestWithURL:"), url));
+    }
+
+    public void TakeFocus()
+    {
+        var window = _view == IntPtr.Zero ? IntPtr.Zero : Send(_view, Selector("window"));
+        if (window != IntPtr.Zero) Send(window, Selector("makeFirstResponder:"), _view);
+    }
+
+    /// <summary>The page follows the look of the window, and that one MatDesktop sets.</summary>
+    public void UseTheme(string theme) { }
+
+    /// <summary>Without an answer: that would need a block.</summary>
+    public Task RunAsync(string script)
+    {
+        if (_view != IntPtr.Zero) Send(_view, Selector("evaluateJavaScript:completionHandler:"), Text(script), IntPtr.Zero);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>For tests/RealWindow. False when this WebKit has no such call.</summary>
+    internal bool CrashPage()
+    {
+        if (!Knows(_view, "_killWebContentProcess")) return false;
+        Send(_view, Selector("_killWebContentProcess"));
+        return true;
+    }
+
+    protected override IPlatformHandle CreateNativeControlCore(IPlatformHandle parent)
+    {
+        Load("/System/Library/Frameworks/WebKit.framework/WebKit");
+        _only = this;
+        var configuration = Send(Send(Class("WKWebViewConfiguration"), Selector("alloc")), Selector("init"));
+        if (options.IsSeparate && Knows(Class("WKWebsiteDataStore"), "dataStoreForIdentifier:"))
+        {
+            var id = new Guid(MD5.HashData(Encoding.UTF8.GetBytes(options.DataFolder))).ToString();
+            Send(configuration, Selector("setWebsiteDataStore:"), Send(Class("WKWebsiteDataStore"), Selector("dataStoreForIdentifier:"), Send(Send(Class("NSUUID"), Selector("alloc")), Selector("initWithUUIDString:"), Text(id))));
+        }
+        _view = Send(Send(Class("WKWebView"), Selector("alloc")), Selector("initWithFrame:configuration:"), new Rectangle(0, 0, 800, 600), configuration);
+        Send(configuration, Selector("release"));
+        _delegate = Send(Send(DelegateType(), Selector("alloc")), Selector("init"));
+        Send(_view, Selector("setNavigationDelegate:"), _delegate);
+        Send(_view, Selector("setUIDelegate:"), _delegate);
+        _isMade.TrySetResult();
+        return new PlatformHandle(_view, "NSView");
+    }
+
+    /// <summary>A class of Objective-C with the two calls that matter here.</summary>
+    private static unsafe IntPtr DelegateType()
+    {
+        if (_delegateType != IntPtr.Zero) return _delegateType;
+        var type = NewClass(Class("NSObject"), "MatPixelBrowserDelegate", 0);
+        AddMethod(type, Selector("webViewWebContentProcessDidTerminate:"), (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, void>)&OnTerminated, "v@:@");
+        AddMethod(type, Selector("webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:"), (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, IntPtr, IntPtr, IntPtr, IntPtr>)&OnNewWindow, "@@:@@@@");
+        Register(type);
+        return _delegateType = type;
+    }
+
+    /// <summary>The page has crashed or used too much memory.</summary>
+    [UnmanagedCallersOnly]
+    private static void OnTerminated(IntPtr self, IntPtr command, IntPtr view) => Ui.Post(() => _only?.Crashed?.Invoke());
+
+    /// <summary>A link that opens beside the editor: that is for the browser of the system.</summary>
+    [UnmanagedCallersOnly]
+    private static IntPtr OnNewWindow(IntPtr self, IntPtr command, IntPtr view, IntPtr configuration, IntPtr action, IntPtr features)
+    {
+        var address = Words(Send(Send(Send(action, Selector("request")), Selector("URL")), Selector("absoluteString")));
+        if (Uri.TryCreate(address, UriKind.Absolute, out var link) && link.Scheme is "https" or "http" && link.Host != "127.0.0.1") Ui.Post(() => Ui.OpenExternal(address!));
+        return IntPtr.Zero;
+    }
+
+    protected override void DestroyNativeControlCore(IPlatformHandle control)
+    {
+        Send(control.Handle, Selector("stopLoading"));
+        Send(control.Handle, Selector("setNavigationDelegate:"), IntPtr.Zero);
+        Send(control.Handle, Selector("setUIDelegate:"), IntPtr.Zero);
+        Send(control.Handle, Selector("release"));
+        Send(_delegate, Selector("release"));
+        _view = _delegate = IntPtr.Zero;
+    }
+}

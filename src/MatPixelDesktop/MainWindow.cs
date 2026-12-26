@@ -1,0 +1,408 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using MatDesktop;
+using MatPixelDesktop.Browser;
+using MatPixelDesktop.Core.Business;
+using MatPixelDesktop.Core.Editor;
+using MatPixelDesktop.Core.Imaging;
+using MatPixelDesktop.Core.Models;
+using MatPixelDesktop.Core.Storage;
+using MatPixelDesktop.Dialogs;
+using MatPixelDesktop.Pages;
+using Microsoft.Extensions.Logging;
+
+namespace MatPixelDesktop;
+
+/// <summary>The start page and the settings with their menu, or the editor, which then has the whole window.</summary>
+internal sealed class MainWindow : MatWindow
+{
+    public enum Place { Start, Editor, Settings }
+
+    private const double BarHeight = MatTitleBar.DefaultHeight, BarHeightOfEditor = 46;
+    /// <summary>How long the editor may take to put its pictures away.</summary>
+    internal static TimeSpan CloseTime { get; set; } = TimeSpan.FromSeconds(10);
+    /// <summary>After so long the editor has brought back what it can.</summary>
+    internal static TimeSpan RestoreTime { get; set; } = TimeSpan.FromSeconds(20);
+
+    private readonly MatNav _nav = new() { AppName = App.ProductName, Version = App.ShortVersion, Channel = App.Channel };
+    private readonly MatTitleBar _bar = new() { AppName = App.ProductName, Logo = Ui.Logo, WordMark = Ui.WordMark() };
+    private readonly Dictionary<Place, MatNavItem> _items;
+    private readonly Dictionary<Place, Page> _kept = [];
+    private readonly ContentControl _pageHost = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
+    private readonly TextBlock _pictureName = Ui.Text("", "MatText.Muted", wraps: false);
+    private readonly Control _barOfEditor;
+    private readonly EditorView _editor;
+    private readonly Task _isReady;
+    private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private readonly DispatcherTimer _restored = new() { Interval = RestoreTime };
+    private EditorState _state = new();
+    private Place _place = Place.Start;
+    private bool _isQuitting, _isClosed, _isAskedAboutStuck;
+
+    public MainWindow(MatPixelApp core, Updater updater)
+    {
+        (Core, Updater) = (core, updater);
+        (Title, MinWidth, MinHeight) = (App.ProductName, 860, 560);
+        var saved = core.Settings.Read();
+        RestorePlacement(saved.Window is { } place ? new MatWindowPlacement(place.X, place.Y, place.Width, place.Height, Enum.TryParse<MatWindowMode>(place.Mode, out var mode) ? mode : MatWindowMode.Normal) : new MatWindowPlacement(null, null, 1360, 860), new Size(1360, 860));
+        PlacementChanged += (_, now) => core.Settings.Update(settings => settings with { Window = new WindowPlace(now.X, now.Y, now.Width, now.Height, now.Mode.ToString()) });
+        UseOwnTitleBar();
+
+        _items = new()
+        {
+            [Place.Start] = new MatNavItem("home", T("Start", "Start")),
+            [Place.Editor] = new MatNavItem("image", T("Offene Bilder", "Open pictures")),
+            [Place.Settings] = new MatNavItem("settings", T("Einstellungen", "Settings"))
+        };
+        _nav.Items.Add(_items[Place.Start]);
+        _nav.Settings = _items[Place.Settings];
+        _nav.TitleBar = _bar;
+        _nav.IsFolded = saved.IsMenuFolded;
+        _nav.ItemInvoked += (_, item) => ShowPlace(_items.First(pair => pair.Value == item).Key);
+        _nav.AboutRequested += (_, _) => ShowInfo();
+        _nav.UpdateRequested += (_, _) => ShowPlace(Place.Settings);
+        _nav.FoldChanged += (_, isFolded) => core.Settings.Update(settings => settings with { IsMenuFolded = isFolded });
+        updater.Changed += () => _nav.UpdateVersion = updater.Found?.Version;
+
+        var back = new Button { Content = new MatIconLabel("home", T("Startseite", "Start page")), VerticalAlignment = VerticalAlignment.Center, Focusable = false }.Themed("MatButton.Ghost");
+        back.Click += (_, _) => ShowPlace(Place.Start);
+        _pictureName.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(_pictureName, 1);
+        _barOfEditor = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 14, VerticalAlignment = VerticalAlignment.Center, Children = { back, _pictureName } };
+
+        _editor = new EditorView(new BrowserOptions(Path.Combine(core.Paths.DataFolder, "browser"), core.Paths.IsSeparate, core.Web.Folder is not null), () => core.Editor.Address) { IsVisible = false, PageTheme = saved.Theme };
+        // The page that comes knows nothing yet: nobody has closed the pictures.
+        _editor.Reloading += () => _state = new EditorState();
+        _editor.Stuck += () => _ = AskAboutStuckAsync();
+        var content = new Panel { Children = { _pageHost, _editor } }.Use(BackgroundProperty, "Mat.Surface");
+        Grid.SetColumn(content, 1);
+        var body = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Children = { _nav, content } };
+        Grid.SetRow(body, 1);
+        Content = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Children = { _bar, body } };
+        if (OperatingSystem.IsMacOS()) Mac.AddEditMenu(this, () => IsEditing);
+
+        var host = new EditorHost(this);
+        _isReady = Task.Run(() => core.StartEditorAsync(host));
+        _refresh.Tick += (_, _) => { _refresh.Stop(); Current?.Refresh(); };
+        _restored.Tick += (_, _) => { _restored.Stop(); Core.Session = _state; };
+        core.Files.RecentChanged += RefreshSoon;
+        core.FoldersChanged += RefreshSoon;
+        ShowPlace(Place.Start);
+        // What was open is there again, also after a crash.
+        if (core.Session.Pictures > 0) _ = TryAsync(ShowEditorAsync);
+    }
+
+    public MatPixelApp Core { get; }
+    public Updater Updater { get; }
+    public Page? Current => _pageHost.Content as Page;
+    public bool IsEditing => _place == Place.Editor;
+
+    private void RefreshSoon() => Ui.Post(() =>
+    {
+        _refresh.Stop();
+        if (!_isClosed) _refresh.Start();
+    });
+
+    // ---------------------------------------------------------------------------------------- pages
+
+    public void ShowPlace(Place place)
+    {
+        if (place == Place.Editor)
+        {
+            _ = TryAsync(ShowEditorAsync);
+            return;
+        }
+        _place = place;
+        if (!_kept.TryGetValue(place, out var page)) page = _kept[place] = place == Place.Settings ? new SettingsPage(this) : new StartPage(this);
+        _pageHost.Content = page;
+        Arrange();
+        page.Refresh();
+    }
+
+    /// <summary>The editor has everything below a flat title bar.</summary>
+    private void Arrange()
+    {
+        _bar.Height = IsEditing ? BarHeightOfEditor : BarHeight;
+        _bar.Center = IsEditing ? _barOfEditor : null;
+        _bar.BrandWidth = IsEditing ? 150 : MatNav.OpenWidth;
+        UseOwnTitleBar(_bar.Height);
+        (_editor.IsVisible, _pageHost.IsVisible, _nav.IsVisible) = (IsEditing, !IsEditing, !IsEditing);
+        _nav.Select(_items[_place]);
+        ShowTitle();
+    }
+
+    private void ShowTitle()
+    {
+        _pictureName.Text = _state.Name;
+        Title = IsEditing && _state.Name.Length > 0 ? $"{_state.Name} – {App.ProductName}" : App.ProductName;
+    }
+
+    public void ShowInfo() => new MatInfoWindow(new MatInfo("MatPixel Desktop", App.Version, App.Channel, MatState.Custom(T("Auf diesem Computer", "On this computer"), "--mat-success", MatStateMark.None),
+        T("Bilder mit Ebenen bearbeiten. Sie bleiben auf deinem Computer.", "Edit pictures with layers. They stay on your computer."),
+        [new MatFact(T("Datenordner", "Data folder"), Core.Paths.DataFolder, IsMono: true), .. Core.Web.Folder is { } folder ? [new MatFact("MATPIXEL_WEB", folder, IsMono: true)] : Array.Empty<MatFact>()])
+        { Logo = Ui.Logo, OpenLogFolder = () => Ui.OpenExternal(Core.Paths.LogFolder) }).Show(this);
+
+    // ---------------------------------------------------------------------------------------- to the editor
+
+    public async Task ShowEditorAsync()
+    {
+        _place = Place.Editor;
+        Arrange();
+        await _isReady;
+        await _editor.StartAsync();
+        if (IsEditing) _editor.TakeFocus();
+    }
+
+    public Task NewAsync() => TryAsync(async () =>
+    {
+        await ShowEditorAsync();
+        if (_editor.HasPage) Core.Editor.New();
+    });
+
+    public Task PasteAsync() => TryAsync(async () =>
+    {
+        if (!HasPictureOnClipboard)
+        {
+            Current?.Say(T("In der Zwischenablage ist kein Bild.", "There is no picture on the clipboard."), MatInfoSeverity.Info);
+            return;
+        }
+        await ShowEditorAsync();
+        if (_editor.HasPage) Core.Editor.Paste();
+    });
+
+    /// <summary>Files of the start page, the command line, the Finder or the mouse. What cannot be opened the start page says.</summary>
+    public Task OpenAsync(IReadOnlyList<string> paths) => TryAsync(async () =>
+    {
+        if (paths.Count == 0) return;
+        await _isReady;
+        var (files, problems) = (new List<PictureFile>(), new List<(string Path, HostProblem Problem)>());
+        foreach (var path in paths)
+        {
+            try { files.Add(await Task.Run(() => Core.Files.DescribeAsync(Core.Files.IdOf(path)))); }
+            catch (HostProblem problem) { problems.Add((path, problem)); }
+        }
+        foreach (var (path, problem) in problems) if (problem.Code == HostProblem.Gone) Core.Files.Leave(Core.Files.IdOf(path));
+        if (files.Count > 0)
+        {
+            await ShowEditorAsync();
+            if (_editor.HasPage) Core.Editor.Open(files);
+        }
+        if (problems.Count == 0) return;
+        var text = $"{Path.GetFileName(problems[0].Path)}: {problems[0].Problem.Text}";
+        if (files.Count > 0) await Dialog.TellAsync(this, T("Nicht alles ließ sich öffnen", "Not everything could be opened"), text);
+        else
+        {
+            ShowPlace(Place.Start);
+            Current?.Say(text, MatInfoSeverity.Error);
+        }
+    });
+
+    /// <param name="folder">Where the dialog begins; else where the last one ended.</param>
+    public Task PickToOpenAsync(string? folder = null) => TryAsync(async () => await OpenAsync(await PickAsync(T("Bild öffnen", "Open picture"), isMultiple: true, folder)));
+
+    /// <summary>Runs what a button does; what goes wrong is said on the start page.</summary>
+    private async Task TryAsync(Func<Task> work)
+    {
+        Current?.Say(null);
+        try { await work(); }
+        catch (OperationCanceledException) { }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException or HostProblem)
+        {
+            Core.LogFor<MainWindow>().LogError(exception, "Something did not work");
+            if (IsEditing) ShowPlace(Place.Start);
+            Current?.Say(exception is HostProblem problem ? problem.Text : exception.Message, MatInfoSeverity.Error);
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------- from the editor
+
+    public void OnState(EditorState state)
+    {
+        if (_isClosed) return;
+        var before = _state;
+        _state = state;
+        // An empty editor that has just begun is no reason to forget what was open: it may still be reading it.
+        if (state.Pictures > 0 || before.Pictures > 0)
+        {
+            _restored.Stop();
+            Core.Session = state;
+        }
+        else if (Core.Session.Pictures > 0 && !_restored.IsEnabled) _restored.Start();
+        var opened = _items[Place.Editor];
+        opened.Badge = state.Pictures > 0 ? state.Pictures : null;
+        if (state.Pictures > 0 && !_nav.Items.Contains(opened)) _nav.Items.Add(opened);
+        else if (state.Pictures == 0) _nav.Items.Remove(opened);
+        ShowTitle();
+        if (IsEditing && before.Pictures > 0 && state.Pictures == 0) _ = LeaveWhenEmptyAsync();
+    }
+
+    /// <summary>The last picture has been closed. Another one may just be coming.</summary>
+    private async Task LeaveWhenEmptyAsync()
+    {
+        await Task.Delay(400);
+        if (IsEditing && _state.Pictures == 0 && !_state.IsBusy) ShowPlace(Place.Start);
+    }
+
+    public void OnShow(HostPage page)
+    {
+        if (page == HostPage.About) ShowInfo();
+        else ShowPlace(page == HostPage.Settings ? Place.Settings : Place.Start);
+    }
+
+    private async Task AskAboutStuckAsync()
+    {
+        if (_isAskedAboutStuck || _isQuitting) return;
+        _isAskedAboutStuck = true;
+        try
+        {
+            if (await Dialog.AskAsync(this, T("Der Editor antwortet nicht", "The editor does not answer"), T("Er rechnet vielleicht noch. Beim Neuladen kommen deine Bilder zurück.", "It may still be working. Your pictures come back when you reload it."), T("Neu laden", "Reload"), T("Warten", "Wait")))
+                _editor.Reload();
+        }
+        finally { _isAskedAboutStuck = false; }
+    }
+
+    public void UseTheme(string theme)
+    {
+        Core.Settings.Update(settings => settings with { Theme = theme });
+        App.UseTheme(theme);
+        _editor.PageTheme = theme;
+        if (_isReady.IsCompletedSuccessfully) Core.Editor.Theme = theme;
+    }
+
+    // ---------------------------------------------------------------------------------------- dialogs and the clipboard
+
+    public async Task<IReadOnlyList<string>> PickAsync(string title, bool isMultiple, string? folder = null)
+    {
+        static string[] Patterns(IEnumerable<string> endings) => [.. endings.Select(ending => "*" + ending)];
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = title, AllowMultiple = isMultiple, SuggestedStartLocation = await FolderAsync(folder ?? Core.Settings.Read().LastFolder),
+            FileTypeFilter = [new FilePickerFileType(T("Bilder", "Pictures")) { Patterns = Patterns([PictureTypes.Own, .. PictureTypes.Others]), AppleUniformTypeIdentifiers = ["public.image", "info.schmoldt.matpixel.document", "com.adobe.photoshop-image"] }, FilePickerFileTypes.All]
+        });
+        var paths = files.Select(file => file.TryGetLocalPath()).OfType<string>().ToList();
+        if (paths.Count > 0) Remember(paths[0]);
+        return paths;
+    }
+
+    public async Task<string?> PickToSaveAsync(string name, string type)
+    {
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = T("Speichern unter", "Save as"), SuggestedFileName = name + PictureTypes.Written[type].Ending, DefaultExtension = type, ShowOverwritePrompt = true, SuggestedStartLocation = await FolderAsync(Core.Settings.Read().LastFolder),
+            FileTypeChoices = [new FilePickerFileType(PictureTypes.Written[type].Name) { Patterns = ["*." + type] }]
+        });
+        if (file?.TryGetLocalPath() is not { } path) return null;
+        Remember(path);
+        return path;
+    }
+
+    private void Remember(string path)
+    {
+        if (Path.GetDirectoryName(path) is { } folder) Core.Settings.Update(settings => settings with { LastFolder = folder });
+    }
+
+    /// <summary>Null leaves the choice to the system; a NAS that is away must not hold up the dialog.</summary>
+    private async Task<IStorageFolder?> FolderAsync(string path)
+    {
+        if (path.Length == 0) return null;
+        try { return await StorageProvider.TryGetFolderFromPathAsync(path).WaitAsync(TimeSpan.FromSeconds(2)); }
+        catch (Exception exception) when (exception is TimeoutException or IOException or UnauthorizedAccessException or ArgumentException) { return null; }
+    }
+
+    private static bool HasPictureOnClipboard =>
+#if WINDOWS
+        Platform.WindowsClipboard.HasPicture;
+#else
+        OperatingSystem.IsMacOS() && Platform.MacClipboard.HasPicture;
+#endif
+
+    /// <returns>What is left to do on another thread; null when there is no picture.</returns>
+    public Func<Task<byte[]?>>? ReadClipboard() =>
+#if WINDOWS
+        Platform.WindowsClipboard.Read(TryGetPlatformHandle()?.Handle ?? IntPtr.Zero);
+#else
+        Platform.MacClipboard.Read();
+#endif
+
+    public void WriteClipboard(byte[] png, byte[]? dib)
+    {
+#if WINDOWS
+        Platform.WindowsClipboard.Write(TryGetPlatformHandle()?.Handle ?? IntPtr.Zero, png, dib);
+#else
+        Platform.MacClipboard.Write(png);
+#endif
+    }
+
+    // ---------------------------------------------------------------------------------------- keys and the end
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        // While the editor is shown its page has the keys.
+        if (e.Handled || IsEditing || !e.KeyModifiers.HasFlag(OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control)) return;
+        e.Handled = true;
+        switch (e.Key)
+        {
+            case Key.N: _ = NewAsync(); break;
+            case Key.O: _ = PickToOpenAsync(); break;
+            case Key.V: _ = PasteAsync(); break;
+            case Key.B: _nav.IsFolded = !_nav.IsFolded; break;
+            case Key.D1: ShowPlace(Place.Start); break;
+            case Key.D2 when _state.Pictures > 0: ShowPlace(Place.Editor); break;
+            case Key.OemComma: ShowPlace(Place.Settings); break;
+            default: e.Handled = false; break;
+        }
+    }
+
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+        _nav.ApplyWindowWidth(e.NewSize.Width);
+    }
+
+    /// <summary>Ends MatPixel, also when closing the window would only hide it.</summary>
+    public void Quit()
+    {
+        _isQuitting = true;
+        Close();
+    }
+
+    protected override void OnClosing(WindowClosingEventArgs e)
+    {
+        base.OnClosing(e);
+        if (e.Cancel || _isClosed) return;
+        if (e.CloseReason is WindowCloseReason.OSShutdown)
+        {
+            // The system waits for nobody: a moment for the editor.
+            if (_isReady.IsCompletedSuccessfully) Task.Run(() => Core.Editor.CloseAsync(TimeSpan.FromSeconds(3))).Wait(TimeSpan.FromSeconds(4));
+            return;
+        }
+        e.Cancel = true;
+        if (!_isQuitting && Core.Settings.Read().MinimizesToTray)
+        {
+            Hide();
+            (Application.Current as App)?.OnHidden();
+            return;
+        }
+        if (_isReady.IsCompleted) _ = CloseLaterAsync();
+        else _isReady.ContinueWith(_ => Ui.Post(() => _ = CloseLaterAsync()), TaskScheduler.Default);
+    }
+
+    /// <summary>Nothing is asked: what is not saved is there again at the next start.</summary>
+    private async Task CloseLaterAsync()
+    {
+        if (_isClosed) return;
+        _isClosed = true;
+        IsEnabled = false;
+        if (_isReady.IsCompletedSuccessfully && !await Core.Editor.CloseAsync(CloseTime)) Core.LogFor<MainWindow>().LogWarning("The editor did not answer when MatPixel ended");
+        Core.Files.RecentChanged -= RefreshSoon;
+        Core.FoldersChanged -= RefreshSoon;
+        _refresh.Stop();
+        _restored.Stop();
+        Close();
+    }
+}
