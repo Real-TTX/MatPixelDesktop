@@ -19,6 +19,7 @@ Directory.CreateDirectory(folder);
 Environment.SetEnvironmentVariable(AppPaths.DataVariable, Path.Combine(folder, "data"));
 IBrowser? browser = null;
 MainWindow? window = null;
+var (closing, isClosed, knowsUs) = (new Stopwatch(), false, false);
 var make = Browsers.Make;
 Browsers.Make = options => browser = make(options);
 using var limit = new Timer(_ => { Console.WriteLine("WRONG: it takes longer than 120 seconds"); Environment.Exit(3); }, null, TimeSpan.FromSeconds(120), Timeout.InfiniteTimeSpan);
@@ -31,6 +32,17 @@ if (OperatingSystem.IsWindows())
     thread.Join();
 }
 else Start();
+// The program ends with its window, so the last checks are made behind it.
+try
+{
+    Check(isClosed, "the window closes when the page has finished");
+    Check((knowsUs || closing.Elapsed > TimeSpan.FromMilliseconds(600)) && closing.Elapsed < TimeSpan.FromSeconds(5), $"and waits for it, no longer ({closing.ElapsedMilliseconds} ms)");
+}
+catch (InvalidOperationException exception)
+{
+    Console.WriteLine("WRONG: " + exception.Message);
+    return 1;
+}
 Console.WriteLine("ALL GOOD");
 return 0;
 
@@ -73,6 +85,24 @@ async Task WorkAsync()
             """) == "40 20 255.0.0.255 0.0.255.255", "a picture goes to the clipboard and back");
     }
 
+    if (await AskAsync("window.matpixel?.host ? 'yes' : 'no'") == "yes")
+    {
+        var file = Path.Combine(folder, "Größe & Maß.png");
+        await File.WriteAllBytesAsync(file, Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4z8AARAwQCgAf7gP9i18U1AAAAABJRU5ErkJggg=="));
+        // On a Mac the browser keeps what the last test has left open: its storage is not in the folder of the data.
+        var before = int.Parse(await AskAsync("window.matpixel.pictures.length"));
+        await window.OpenAsync([file]);
+        await Until(async () => await AskAsync("window.matpixel.pictures.length") == $"{before + 1}", "a file of the program is open in the editor");
+        var second = Path.Combine(folder, "zwei.png");
+        File.Copy(file, second, overwrite: true);
+        window.ShowPlace(MainWindow.Place.Start);
+        await Task.Delay(1000);
+        await window.OpenAsync([second]);
+        await Until(async () => await AskAsync("window.matpixel.pictures.length") == $"{before + 2}", "and one more, from the start page");
+        await Task.Delay(1000);
+        Picture("2-open");
+    }
+
     // The page crashes: a new one comes by itself, and what was kept is there.
     await AskAsync("window.isOld = 'old'");
     await CrashAsync();
@@ -80,17 +110,20 @@ async Task WorkAsync()
     Check(await AskAsync("await new Promise((go) => { const open = indexedDB.open('real-window', 1); open.onsuccess = () => { const get = open.result.transaction('kept').objectStore('kept').get('key'); get.onsuccess = () => go(get.result); }; })") == "yes", "what it has kept is still there");
 
     // The start page lies over it; the page still hears that MatPixel ends and may finish first.
-    await AskAsync("(() => { const line = new EventSource('/host/events'); line.addEventListener('close', () => setTimeout(() => fetch('/host/closed', { method: 'POST', headers: { 'X-MatPixel': '1' } }), 700)); return 'listens'; })()");
+    knowsUs = await AskAsync("window.matpixel?.host ? 'yes' : 'no'") == "yes";
+    // An editor of before the host has nobody who listens: then the test does, and takes its time.
+    if (!knowsUs) await AskAsync("(() => { const line = new EventSource('/host/events'); line.addEventListener('close', () => setTimeout(() => fetch('/host/closed', { method: 'POST', headers: { 'X-MatPixel': '1' } }), 700)); return 'listens'; })()");
     await Until(() => window.Core.Editor.IsListening, "the page listens");
     window.ShowPlace(MainWindow.Place.Start);
     await Task.Delay(1500);
     Picture("3-start-again");
-    var closing = Stopwatch.StartNew();
-    var isClosed = false;
-    window.Closed += (_, _) => isClosed = true;
+    window.Closed += (_, _) =>
+    {
+        closing.Stop();
+        isClosed = true;
+    };
+    closing.Start();
     window.Quit();
-    await Until(() => isClosed, "the window closes when the page has finished");
-    Check(closing.Elapsed > TimeSpan.FromMilliseconds(600) && closing.Elapsed < TimeSpan.FromSeconds(5), $"and waits for it ({closing.ElapsedMilliseconds} ms)");
 }
 
 // Runs an expression in the page. It answers over the service, because WKWebView would need a block for it.
@@ -117,7 +150,9 @@ async Task CrashAsync()
     // The process behind all pages.
     Process.GetProcessById((int)((WebView2Browser)browser!).BrowserProcess).Kill();
 #else
-    Check(((WebKitBrowser)browser!).CrashPage(), "WebKit lets a test end its page");
+    var process = ((WebKitBrowser)browser!).PageProcess;
+    Check(process > 0, $"the page has a process of its own ({process})");
+    Process.GetProcessById(process).Kill();
     await Task.CompletedTask;
 #endif
 }

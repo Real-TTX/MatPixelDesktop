@@ -1,13 +1,15 @@
 // The editor of MatPixel in a real browser with the service of this program behind it: node editor.mjs [--shots <folder>]
 // MATPIXEL_WEB=<checkout of MatPixel> takes the page from there instead of the packed files.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { check, checked, launch, start, watch } from './lib.mjs';
 
 const at = process.argv.indexOf('--shots');
 const shots = at > 0 ? path.resolve(process.argv[at + 1]) : null;
 if (shots) mkdirSync(shots, { recursive: true });
-const picture = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4z8AARAwQCgAf7gP9i18U1AAAAABJRU5ErkJggg==';
+/** Two by two pixels. */
+const picture = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4z8AARAwQCgAf7gP9i18U1AAAAABJRU5ErkJggg==', 'base64');
+const states = (program) => program.lines.filter((line) => line.startsWith('STATE ')).map((line) => JSON.parse(line.slice(6)));
 
 const browser = await launch();
 let program = await start();
@@ -16,19 +18,61 @@ try {
   const page = await context.newPage();
   const problems = watch(page);
   const shot = async (name) => { if (shots) await page.screenshot({ path: path.join(shots, name + '.png') }); };
+  const enter = async () => {
+    await page.goto(program.address, { waitUntil: 'load' });
+    await page.waitForSelector('[data-ready="true"]', { timeout: 30000, state: 'attached' }).catch((error) => { throw new Error([error.message, ...problems].join('\n')); });
+  };
+  const isGood = (allowed = /^$/) => {
+    const left = problems.splice(0).filter((text) => !allowed.test(text));
+    if (left.length) console.log(left.join('\n'));
+    check(left.length === 0, 'the page complains about nothing');
+  };
 
   console.log('the page comes from ' + program.web);
-  await page.goto(program.address, { waitUntil: 'load' });
-  await page.waitForSelector('[data-ready="true"]', { timeout: 30000, state: 'attached' }).catch((error) => { throw new Error([error.message, ...problems].join('\n')); });
+  await enter();
   check(page.url().endsWith('/Editor'), 'the key does not stay in the address');
   check((await page.evaluate(() => JSON.parse(document.getElementById('mp-config').textContent).host.name)) === 'MatPixel', 'the page knows its host');
   check((await page.evaluate(() => navigator.serviceWorker?.getRegistrations().then((all) => all.length) ?? 0)) === 0, 'no service worker');
   await shot('1-editor');
 
-  // What the contract promises, asked by a real page: the cookie, the header, the origin, the event stream.
+  // ---- the way of a picture through the editor, when it knows the program around it ------------------------------------------------
+  if (await page.evaluate(() => !!window.matpixel?.host)) {
+    const [photo, own] = [path.join(program.data, 'Größe & Maß.png'), path.join(program.data, 'Größe & Maß.matpixel')];
+    writeFileSync(photo, picture);
+    const state = (isSo, what) => program.has(() => states(program).at(-1) && isSo(states(program).at(-1))).then((is) => check(is, what));
+    program.say('open ' + photo);
+    await state((now) => now.Pictures === 1 && now.Name === 'Größe & Maß', 'a file of the program opens in the editor');
+    program.say('save ' + own);
+    await page.keyboard.press('Control+s');
+    check((await program.line('SAVE')) === 'matpixel Größe & Maß', 'saving asks for a name');
+    check(await program.has(() => existsSync(own)) && readFileSync(own).subarray(0, 2).toString() === 'PK', 'then it lies in the folder');
+    await state((now) => now.Pictures === 1 && now.Unsaved === 0, 'and nothing is unsaved');
+    await shot('2-saved');
+
+    // Somebody else on the NAS.
+    writeFileSync(own, Buffer.concat([readFileSync(own), Buffer.from('x')]));
+    await page.waitForSelector('dialog[open]', { timeout: 15000 });
+    check(true, 'a change by somebody else is a question');
+    await shot('3-changed');
+    // The question stays: nobody has to answer it before the program can end.
+    const asked = Date.now();
+    program.say('close');
+    check((await program.line('CLOSED')) === 'True', `the editor finishes before the program ends, also with a question open (${Date.now() - asked} ms)`);
+    const size = statSync(own).size;
+    await program.end();
+    program = await start(program.data);
+    await enter();
+    await state((now) => now.Pictures === 1, 'after a restart the picture is there again');
+    await page.waitForSelector('dialog[open]', { timeout: 15000 });
+    check(statSync(own).size === size, 'with its file, which nobody has written over');
+    await shot('4-again');
+    isGood();
+  } else console.log('left out: this editor does not know its host yet');
+
+  // ---- what the contract promises, asked by a page of the same origin that is no editor -----------------------------------------------
+  await page.goto(new URL('/offline.html', program.address).href);
   const call = (method, address, body, headers = {}) => page.evaluate(async ([method, address, body, headers]) => {
-    const isPicture = typeof body === 'string' && body.startsWith('data:');
-    const answer = await fetch(address, { method, headers: { 'X-MatPixel': '1', ...headers, ...(body && !isPicture ? { 'Content-Type': 'application/json' } : {}) }, body: isPicture ? await (await fetch(body).catch(() => null))?.blob() ?? Uint8Array.from(atob(body.split(',')[1]), (letter) => letter.charCodeAt(0)) : body ? JSON.stringify(body) : undefined });
+    const answer = await fetch(address, { method, headers: { 'X-MatPixel': '1', ...headers, ...(body && !Array.isArray(body) ? { 'Content-Type': 'application/json' } : {}) }, body: Array.isArray(body) ? new Uint8Array(body) : body ? JSON.stringify(body) : undefined });
     const type = answer.headers.get('Content-Type') ?? '';
     return { status: answer.status, stamp: answer.headers.get('X-Stamp'), name: answer.headers.get('X-Name'), type, body: type.includes('json') ? await answer.json() : (await answer.arrayBuffer()).byteLength };
   }, [method, address, body, headers]);
@@ -42,34 +86,30 @@ try {
   const told = async (name) => (await page.waitForFunction((name) => window.told.find((item) => item.name === name), name, { timeout: 15000 })).jsonValue();
   check((await told('theme')).data.theme === 'system', 'the look comes with the connection');
 
-  const file = path.join(program.data, 'Größe & Maß.png');
+  const file = path.join(program.data, 'Zwei & zwei.png');
   program.say('save ' + file);
-  // `fetch` of a data address is against the rules of the page, so the bytes are made in it.
-  const bytes = Uint8Array.from(atob(picture.split(',')[1]), (letter) => letter.charCodeAt(0));
-  const put = (address, stamp) => page.evaluate(async ([address, bytes, stamp]) => { const answer = await fetch(address, { method: 'PUT', headers: { 'X-MatPixel': '1', 'X-Stamp': stamp }, body: new Uint8Array(bytes) }); return { status: answer.status, body: await answer.json().catch(() => null) }; }, [address, [...bytes], stamp]);
-  const made = (await call('POST', '/host/save-as', { name: 'Größe & Maß', type: 'png' })).body;
-  check(made.name === 'Größe & Maß.png' && made.stamp === '', 'a new file has a name and no stamp');
-  const saved = await put('/host/files/' + made.id, '');
-  check(saved.status === 200 && saved.body.size === bytes.length, 'it is written');
+  const put = (id, stamp) => call('PUT', '/host/files/' + id, [...picture], { 'X-Stamp': stamp });
+  const made = (await call('POST', '/host/save-as', { name: 'Zwei & zwei', type: 'png' })).body;
+  check(made.name === 'Zwei & zwei.png' && made.stamp === '', 'a new file has a name and no stamp');
+  const saved = await put(made.id, '');
+  check(saved.status === 200 && saved.body.size === picture.length, 'it is written');
   const read = await call('GET', '/host/files/' + made.id);
-  check(read.body === bytes.length && read.stamp === saved.body.stamp && decodeURIComponent(read.name) === 'Größe & Maß.png', 'and read again');
-  await call('POST', '/host/state', { name: 'Größe', pictures: 1, unsaved: 0, busy: false, files: [{ id: made.id, stamp: saved.body.stamp }] });
-  check(await program.has((line) => line.startsWith('STATE ') && JSON.parse(line.slice(6)).Name === 'Größe'), 'the program knows what is open');
+  check(read.body === picture.length && read.stamp === saved.body.stamp && decodeURIComponent(read.name) === 'Zwei & zwei.png', 'and read again');
+  await call('POST', '/host/state', { name: 'Zwei', pictures: 1, unsaved: 0, busy: false, files: [{ id: made.id, stamp: saved.body.stamp }] });
+  check(await program.has(() => states(program).at(-1)?.Name === 'Zwei'), 'the program knows what is open');
   writeFileSync(file, 'somebody else');
   check((await told('changed')).data.file.id === made.id, 'a change by somebody else is told');
-  check((await put('/host/files/' + made.id, saved.body.stamp)).status === 409, 'and never written over');
+  check((await put(made.id, saved.body.stamp)).status === 409, 'and never written over');
   program.say('close');
   await told('close');
   await call('POST', '/host/closed', {});
   check((await program.line('CLOSED')) === 'True', 'the program ends when the page says so');
   await page.evaluate(() => window.line.close());
+  isGood(/\b409\b/);
 
   // A foreign page gets nothing.
   const stranger = await (await browser.newContext()).newPage();
   check((await stranger.goto(new URL('/Editor', program.address).href)).status() === 403, 'another browser is refused');
-  const expected = problems.filter((text) => !/\b409\b/.test(text));
-  if (expected.length) console.log(expected.join('\n'));
-  check(expected.length === 0, 'the page complains about nothing');
 
   // The same address after a restart: what the browser has kept is there again.
   await page.evaluate(() => localStorage.setItem('kept', 'yes'));
