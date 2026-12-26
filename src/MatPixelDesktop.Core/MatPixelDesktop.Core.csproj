@@ -1,0 +1,61 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The service behind the editor, the files of the person, settings and updates, for Windows and macOS. No UI. The editor is MatPixel's own (external/MatPixel, a submodule):
+    its web files, its texts and the source of its page go into this program as one archive (Storage/WebContent.cs, Editor/EditorPage.cs).
+  -->
+  <PropertyGroup>
+    <TargetFramework>$(DesktopTargetFramework)</TargetFramework>
+    <RootNamespace>MatPixelDesktop.Core</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <MatPixelServer>$(MSBuildThisFileDirectory)..\..\external\MatPixel\src\MatPixel\</MatPixelServer>
+    <SupportedOSPlatformVersion Condition="$(DesktopTargetFramework.Contains('windows'))">10.0.17763.0</SupportedOSPlatformVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- T("Deutsch", "English") in every file: the texts a person reads -->
+    <Using Include="MatPixelDesktop.Core.Infrastructure.CoreLanguage" Static="true" />
+    <Using Include="Microsoft.Extensions.Logging" />
+    <InternalsVisibleTo Include="MatPixelDesktop.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <!-- The version that goes with Avalonia -->
+    <PackageReference Include="SkiaSharp" Version="2.88.9" />
+  </ItemGroup>
+
+  <!-- HEIC and TIFF. On a Mac the system reads them (Imaging/MacPictures.cs), and there is no native library for Intel Macs. -->
+  <ItemGroup Condition="$(DesktopTargetFramework.Contains('windows'))">
+    <PackageReference Include="Magick.NET-Q8-AnyCPU" Version="15.1.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="installer.json" LogicalName="installer.json" />
+  </ItemGroup>
+
+  <!-- What the service delivers and what its page is made of, as one archive in the program -->
+  <Target Name="PackWebFiles" BeforeTargets="AssignTargetPaths" DependsOnTargets="FindWebFiles;WriteWebFiles">
+    <ItemGroup>
+      <EmbeddedResource Include="$(IntermediateOutputPath)web.zip" LogicalName="web.zip" WithCulture="false" Type="Non-Resx" />
+    </ItemGroup>
+  </Target>
+  <Target Name="FindWebFiles">
+    <ItemGroup>
+      <WebFile Include="$(MatPixelServer)wwwroot\**\*" />
+    </ItemGroup>
+    <Error Condition="'@(WebFile)' == ''" Text="external/MatPixel is empty: git submodule update --init" />
+    <ItemGroup>
+      <WebFile Include="$(MatPixelServer)Resources\Texts\*.json;$(MatPixelServer)Pages\Editor.cshtml;$(MatPixelServer)Pages\Shared\_LayoutEditor.cshtml;$(MatPixelServer)Localization\ClientTexts.cs;$(MatPixelServer)Infrastructure.cs" />
+      <WebFile>
+        <Place>$([MSBuild]::MakeRelative('$(MatPixelServer)', '%(FullPath)'))</Place>
+      </WebFile>
+    </ItemGroup>
+  </Target>
+  <Target Name="WriteWebFiles" Inputs="@(WebFile);$(MSBuildThisFileFullPath)" Outputs="$(IntermediateOutputPath)web.zip">
+    <RemoveDir Directories="$(IntermediateOutputPath)web" />
+    <Copy SourceFiles="@(WebFile)" DestinationFiles="@(WebFile->'$(IntermediateOutputPath)web\%(Place)')" />
+    <ZipDirectory SourceDirectory="$(IntermediateOutputPath)web" DestinationFile="$(IntermediateOutputPath)web.zip" Overwrite="true" />
+  </Target>
+
+</Project>

@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MatPixelDesktop.Core/MatPixelDesktop.Core.csproj" />
+    <Project Path="src/MatPixelDesktop/MatPixelDesktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EditorHost/EditorHost.csproj" />
+    <Project Path="tests/MatPixelDesktop.Tests/MatPixelDesktop.Tests.csproj" />
+    <Project Path="tests/RealWindow/RealWindow.csproj" />
+  </Folder>
+</Solution>

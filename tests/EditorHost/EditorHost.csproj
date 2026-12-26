@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The service behind the editor without a window: tests/e2e drives it in a headless browser, and it is the quickest way to try a change of the editor. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>$(DesktopTargetFramework)</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\MatPixelDesktop.Core\MatPixelDesktop.Core.csproj" />
+  </ItemGroup>
+
+</Project>

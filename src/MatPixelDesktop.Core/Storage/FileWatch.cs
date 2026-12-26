@@ -1,0 +1,100 @@
+using MatPixelDesktop.Core.Models;
+
+namespace MatPixelDesktop.Core.Storage;
+
+/// <summary>
+/// Looks at the files of the open pictures every few seconds and tells when somebody else has written one. Asking works at every NAS; the notices of the system
+/// (FileSystemWatcher) do not arrive from many of them.
+/// </summary>
+public sealed class FileWatch : IAsyncDisposable
+{
+    private sealed class Watched(string known)
+    {
+        /// <summary>The stamp of the page.</summary>
+        public string Known { get; set; } = known;
+        /// <summary>The last one the page was told of: nobody hears of the same change twice.</summary>
+        public string Told { get; set; } = known;
+        public bool IsAsked { get; set; }
+    }
+
+    private readonly Dictionary<string, Watched> _files = [];
+    private readonly Lock _gate = new();
+    private readonly CancellationTokenSource _ending = new();
+    private readonly FileStore _store;
+    private readonly Action<PictureFile> _changed;
+    private readonly Task _loop;
+
+    public FileWatch(FileStore store, Action<PictureFile> changed, TimeSpan every)
+    {
+        (_store, _changed) = (store, changed);
+        store.Written += Know;
+        _loop = RunAsync(every);
+    }
+
+    /// <summary>The files of the open pictures with the stamps the page has; exactly these are watched from now on.</summary>
+    public void Watch(IEnumerable<(string Id, string Stamp)> files)
+    {
+        lock (_gate)
+        {
+            var wanted = files.Where(file => file.Stamp.Length > 0).DistinctBy(file => file.Id).ToDictionary(file => file.Id, file => file.Stamp);
+            foreach (var id in _files.Keys.Where(id => !wanted.ContainsKey(id)).ToList()) _files.Remove(id);
+            foreach (var (id, stamp) in wanted)
+            {
+                if (!_files.TryGetValue(id, out var file)) _files[id] = new Watched(stamp);
+                // The page repeats itself; only another stamp says something new.
+                else if (file.Known != stamp) (file.Known, file.Told) = (stamp, stamp);
+            }
+        }
+    }
+
+    private void Know(PictureFile file)
+    {
+        lock (_gate)
+            if (_files.TryGetValue(file.Id, out var watched)) watched.Told = file.Stamp;
+    }
+
+    private async Task RunAsync(TimeSpan every)
+    {
+        using var timer = new PeriodicTimer(every);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(_ending.Token))
+            {
+                List<string> ids;
+                lock (_gate) ids = [.. _files.Where(file => !file.Value.IsAsked).Select(file => file.Key)];
+                // A share that hangs holds up nobody but itself.
+                foreach (var id in ids) _ = AskAsync(id);
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private async Task AskAsync(string id)
+    {
+        lock (_gate)
+        {
+            if (!_files.TryGetValue(id, out var file)) return;
+            file.IsAsked = true;
+        }
+        PictureFile? now = null;
+        try { now = await _store.DescribeAsync(id, _ending.Token); }
+        // Away or gone: the page hears of it when it saves.
+        catch (Exception exception) when (exception is HostProblem or OperationCanceledException or ObjectDisposedException) { }
+        lock (_gate)
+        {
+            if (!_files.TryGetValue(id, out var file)) return;
+            file.IsAsked = false;
+            if (now is null || now.Stamp == file.Told || now.Stamp == file.Known) return;
+            file.Told = now.Stamp;
+        }
+        _changed(now);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _store.Written -= Know;
+        await _ending.CancelAsync();
+        await _loop;
+        _ending.Dispose();
+    }
+}

@@ -1,0 +1,26 @@
+using MatPixelDesktop.Core.Models;
+
+namespace MatPixelDesktop.Core.Editor;
+
+public enum HostPage { Home, Settings, About }
+
+/// <summary>What the editor asks of the window: dialogs, the clipboard, another page. Called on any thread.</summary>
+public interface IEditorHost
+{
+    /// <returns>The paths, none when it was cancelled.</returns>
+    Task<IReadOnlyList<string>> PickToOpenAsync(bool isLayer);
+
+    /// <param name="name">Without an ending.</param>
+    /// <param name="type">One of <see cref="Imaging.PictureTypes.Written"/>.</param>
+    /// <returns>Null when it was cancelled.</returns>
+    Task<string?> PickToSaveAsync(string name, string type);
+
+    /// <returns>A PNG, or null when there is no picture on the clipboard.</returns>
+    Task<byte[]?> ReadClipboardAsync();
+
+    Task WriteClipboardAsync(byte[] png);
+
+    void Report(EditorState state);
+
+    void Show(HostPage page);
+}

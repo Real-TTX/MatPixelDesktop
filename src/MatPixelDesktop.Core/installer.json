@@ -1,0 +1,9 @@
+{
+  "desktopShortcut": { "default": true },
+  "autostart": { "default": false },
+  "automaticUpdates": { "default": true },
+  "minimizeToTray": { "default": false },
+  "fileTypes": [
+    { "extension": ".matpixel", "name": "MatPixel-Bild", "default": true }
+  ]
+}
