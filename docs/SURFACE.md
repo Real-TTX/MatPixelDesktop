@@ -69,6 +69,13 @@ The window appears at once; the page needs 1.7 to 4.7 seconds, until then its pl
 - Headless with `FakeBrowser`: every control sends the right order; pictures of every part, light and dark.
 - `RealWindow` in the CI on both systems: menu above the page, keys after a click, a crash of the page.
 
+## Learned in step 1
+
+- **A Mac shows a key with ⌘ to the page first** and gives the menu bar what the page leaves alone, but only when no view above the browser takes the command of the key. The view of Avalonia takes them all, so `WebKitBrowser` puts a view of its own between.
+- **The menu bar of a Mac stays the same object** for the life of the window; only what is in it changes.
+- **Pasting belongs to the page**, not to the menu: the page asks the program for the clipboard, so a picture comes in exactly once.
+- A Mac with a locked screen has no active window. `tests/RealWindow` lets the window say that it is the active one; the rest of the way of a key is the real one.
+
 ## Not known yet
 
-- Menus and keys on a Mac (step 1), a real pen on both systems (step 6), hundreds of layers (step 3).
+- A real pen on both systems (step 6), hundreds of layers (step 3).
