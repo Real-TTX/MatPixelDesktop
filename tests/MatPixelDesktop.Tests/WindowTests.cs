@@ -65,7 +65,7 @@ public sealed class WindowTests
             FakeBrowser.Last = null;
             Browsers.Make = options => new FakeBrowser(options);
             var core = app.Core;
-            core.Settings.Update(settings => settings with { Theme = "light" });
+            core.Settings.Update(settings => settings with { Theme = "light", Language = language });
             App.UseTheme("light");
             using var updater = new Updater(core);
             var window = new MainWindow(core, updater);
@@ -131,6 +131,9 @@ public sealed class WindowTests
             var start = window.Current!;
             var scrolling = start.GetVisualDescendants().OfType<ScrollViewer>().First(viewer => viewer.IsEffectivelyVisible);
             Assert.Equal(new Point(start.Bounds.Width, start.Bounds.Height), scrolling.TranslatePoint(new Point(scrolling.Bounds.Width, scrolling.Bounds.Height), start));
+            // And nothing around them cuts them off before.
+            foreach (var around in scrolling.GetVisualAncestors().TakeWhile(item => item != start).Where(item => item.ClipToBounds))
+                Assert.Equal(new Point(start.Bounds.Width, start.Bounds.Height), around.TranslatePoint(new Point(around.Bounds.Width, around.Bounds.Height), start));
             await Shot(window, language, "3-start");
             window.ShowPlace(MainWindow.Place.Settings);
             await Until(() => Texts(window).Any(text => text.StartsWith(Say("Ordner · ", "Folder · "), StringComparison.Ordinal)));

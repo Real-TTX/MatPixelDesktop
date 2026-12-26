@@ -28,12 +28,13 @@ internal sealed class StartPage : Page
         beginnings.Children.Add(Beginning("paste", T("Aus der Zwischenablage", "From the clipboard"), control + "V", () => _ = Window.PasteAsync()));
         _recentPart = Part(T("Zuletzt verwendet", "Recently used"), Ui.Link(T("Liste leeren", "Clear the list"), window.Core.Files.LeaveAll), _recent);
         _recentPart.IsVisible = false;
-        // The tiles scroll up to the edges of the window: the room the page leaves there lies inside.
+        // The tiles scroll up to the edges of the window: the room the page leaves there lies inside. (A negative margin does not do it, the body of a page is cut at its edges.)
         var edge = Frame.Padding;
+        Frame.Padding = new Thickness(edge.Left, edge.Top, 0, 0);
+        Frame.Message.Margin = new Thickness(0, 12, edge.Right, 0);
         Frame.Body = new ScrollViewer
         {
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Margin = new Thickness(0, 0, -edge.Right, -edge.Bottom),
             Content = new StackPanel { Spacing = 30, Margin = new Thickness(2, 2, edge.Right, edge.Bottom), Children = { beginnings, _recentPart, _folders } }
         };
         DragDrop.SetAllowDrop(this, true);
