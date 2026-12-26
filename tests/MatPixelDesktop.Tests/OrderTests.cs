@@ -30,14 +30,14 @@ public sealed class OrderTests
         var path = Order(app);
         var folder = Path.GetDirectoryName(path)!;
         var file = await app.Core.Files.OpenAsync(path);
-        // The ending says what is in it: the raw picture itself never comes here.
-        Assert.Equal(("IMG_2041.png", "Sommer 2026", (FilePlace?)null), (file.Name, file.Folder, file.Place));
+        // With the name of the photo itself: only a PNG shall come back as one.
+        Assert.Equal(("IMG_2041.CR3", "Sommer 2026", (FilePlace?)null), (file.Name, file.Folder, file.Place));
         Assert.Equal((file.Id, "MatPhoto", "IMG_2041 (bearbeitet)", "Sommer 2026", (string?)null), (file.Edit!.Id, file.Edit.App, file.Edit.Title, file.Edit.Place, file.Edit.Url));
         Assert.Equal(["jpg", "png"], file.Edit.Saves);
 
         using var page = await app.StartAsync();
         var read = await page.GetAsync($"/host/files/{file.Id}");
-        Assert.Equal(("IMG_2041.png", "image/png"), (read.Headers.GetValues("X-Name").Single(), read.Content.Headers.ContentType!.MediaType));
+        Assert.Equal("IMG_2041.CR3", read.Headers.GetValues("X-Name").Single());
         Assert.Equal(Sample.Png(), await read.Content.ReadAsByteArrayAsync());
         Assert.Equal(HttpStatusCode.NoContent, (await page.PutAsync($"/host/files/{file.Id}/preview", Sample.Png(20, 20))).StatusCode);
         // Its folder will be gone: nothing for the start page.

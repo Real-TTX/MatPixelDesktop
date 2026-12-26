@@ -35,12 +35,9 @@ internal sealed record PhotoOrder(string Photo, KnownEdit Edit)
         if (file.LinkTarget is not null) throw new HostProblem(HostProblem.Unreadable);
         IReadOnlyList<string> saves = [.. (order.Saves ?? ["jpg", "png"]).Where(type => type is "jpg" or "png").Distinct()];
         if (saves.Count == 0) throw new HostProblem(HostProblem.Unreadable);
-        var name = IsName(order.FileName) ? Path.GetFileNameWithoutExtension(order.FileName!) : Path.GetFileNameWithoutExtension(photo);
-        return new PhotoOrder(file.FullName, new KnownEdit(Text(order.App, "MatPhoto"), Text(order.Title, name), Text(order.Place, ""), saves, null)
-        {
-            // The page looks at the ending: the one of the file that is there, not of the raw picture it was made of.
-            Name = name + file.Extension.ToLowerInvariant()
-        });
+        // The page looks at the ending of the photo itself, not of the file made of it: only a PNG comes back as one without need.
+        var name = IsName(order.FileName) ? order.FileName! : photo;
+        return new PhotoOrder(file.FullName, new KnownEdit(Text(order.App, "MatPhoto"), Text(order.Title, Path.GetFileNameWithoutExtension(name)), Text(order.Place, ""), saves, null) { Name = name });
     }
 
     private static bool IsName(string? name) => name is { Length: > 0 and <= LongestName } && name.Trim('.', ' ').Length > 0 && name.IndexOfAny(NoName) < 0;
