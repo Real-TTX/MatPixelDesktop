@@ -3,6 +3,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Platform.Storage;
 using MatDesktop;
+using MatPixelDesktop.Controls;
 using MatPixelDesktop.Core.Models;
 using MatPixelDesktop.Core.Places;
 using MatPixelDesktop.Core.Storage;
@@ -52,14 +53,8 @@ internal sealed class ConnectionsPage : Page
     /// <summary>"Verbinden" offers what there is to connect; there is one MatCloud.</summary>
     private Button ConnectButton()
     {
-        var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
-        var button = new Button { Content = new MatIconLabel("plug", T("Verbinden", "Connect")), VerticalAlignment = VerticalAlignment.Center, Flyout = menu, Theme = Ui.Theme("MatButton.Primary") }.Named(T("Verbinden", "Connect"));
-        menu.Opening += (_, _) =>
-        {
-            menu.Items.Clear();
-            foreach (var item in Choices()) menu.Items.Add(item);
-        };
-        return button;
+        var menu = new FreshMenu(Choices) { Placement = PlacementMode.BottomEdgeAlignedRight };
+        return new Button { Content = new MatIconLabel("plug", T("Verbinden", "Connect")), VerticalAlignment = VerticalAlignment.Center, Flyout = menu, Theme = Ui.Theme("MatButton.Primary") }.Named(T("Verbinden", "Connect"));
     }
 
     /// <summary>What the button offers; internal for tests.</summary>

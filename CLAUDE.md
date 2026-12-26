@@ -44,7 +44,7 @@ src/MatPixelDesktop
   Program, App (single instance, setup, tray, end), MainWindow (start page and settings, or the editor), EditorView (the browser and its crashes), EditorHost (IEditorHost)
   Browser/         WebView2Browser, WebKitBrowser (Objective-C calls without a binding), Mac (menu "Edit", Dock)
   Pages/           StartPage, ConnectionsPage (servers, MatCloud, MatPhoto, NAS and folders), ConnectPage (address, code), SettingsPage
-  Controls/        EditorHead (the title bar while somebody edits: menus, open pictures, saving, export), MenuBar (the same menus in the menu bar of a Mac), HeadTile, EditorKeys, Sprites (the icons of MatPixel), Tile
+  Controls/        EditorHead (the title bar while somebody edits: menus, open pictures, saving, export), MenuBar (the same menus in the menu bar of a Mac), HeadTile, EditorKeys, Sprites (the icons of MatPixel), Tile, FreshMenu (a menu made each time it opens)
   Dialogs/, Setup/, Platform/ (clipboards)
 tests/             MatPixelDesktop.Tests, EditorHost + e2e, RealWindow
 ```

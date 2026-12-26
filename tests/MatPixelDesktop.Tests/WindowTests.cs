@@ -192,6 +192,35 @@ public sealed class WindowTests
         });
     }
 
+    /// <summary>What a menu offers is made anew each time somebody opens it, and it has to be there the first time, too.</summary>
+    [Fact]
+    public async Task A_menu_shows_its_entries_when_it_opens()
+    {
+        await using var app = new TestApp();
+        await InWindowAsync(async () =>
+        {
+            Browsers.Make = options => new FakeBrowser(options);
+            using var updater = new Updater(app.Core);
+            var window = new MainWindow(app.Core, updater);
+            window.Show();
+            window.ShowPlace(MainWindow.Place.Connections);
+            await Until(() => window.Current is ConnectionsPage);
+            Button? Connect() => window.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Flyout is not null && button.IsEffectivelyVisible);
+            await Until(() => Connect() is not null);
+            var connect = Connect()!;
+            for (var round = 0; round < 2; round++)
+            {
+                connect.Flyout!.ShowAt(connect);
+                await Until(() => connect.Flyout.IsOpen);
+                await Task.Delay(100);
+                Assert.Equal(ConnectionKind.All.Count + 1, window.GetVisualDescendants().OfType<MenuFlyoutPresenter>().Single().GetVisualDescendants().OfType<MenuItem>().Count(item => item.Bounds.Height > 0));
+                connect.Flyout.Hide();
+                await Until(() => !connect.Flyout.IsOpen);
+            }
+            window.Quit();
+        });
+    }
+
     [Fact]
     public async Task What_was_open_is_there_again_and_the_tray_only_when_somebody_wants_it()
     {
