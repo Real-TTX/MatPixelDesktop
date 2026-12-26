@@ -9,7 +9,33 @@ permissions:
   contents: read
 
 jobs:
+  # What a native surface around the page depends on: menus above the browser, the keys, how fast the two talk.
+  surface:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    env:
+      PROBE_SHOTS: ${{ github.workspace }}/shots
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build probe/NativeCanvas -c Release -o out && mkdir -p shots
+      - run: ./out/NativeCanvas.exe surface hand 2>&1 | tee -a shots/result.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: probe-surface
+          path: shots/
+          retention-days: 7
+
   windows:
+    if: github.ref_name != 'probe/native-surface'
     runs-on: windows-latest
     timeout-minutes: 20
     strategy:

@@ -15,6 +15,7 @@ internal static class Program
     // NativeCanvas web-pixels <folder>      the same pictures from the page in the browser of the system
     // NativeCanvas start (direct|control|web) [empty]   how long until the canvas is there, and its memory
     // NativeCanvas latency (direct|control|web)-(mouse|pen|pressure|fast) …   from the hand to the screen, in a window; on Windows a pen moves the pointer of the person
+    // NativeCanvas surface [hand]           what a native surface around the page depends on: how fast the two talk, menus, keys
     // NativeCanvas pixels <folder>          pictures to compare with the web editor (web/pixels.mjs)
     [STAThread]
     public static int Main(string[] args)
@@ -47,6 +48,9 @@ internal static class Program
             case "pixels":
                 using (var card = Offscreen.Start()) Measure.Pixels(new Gl(card.Find), args[1]);
                 return 0;
+            case "surface":
+                ProbeApp.Work = window => Surface.RunAsync(window, args.Contains("hand"));
+                return ProbeApp.Run(args);
             case "latency":
                 ProbeApp.Work = async window =>
                 {

@@ -91,7 +91,17 @@ internal sealed class WebPane : Panel, IEditorHost
 
     private EditorState? _state;
 
-    public void Report(EditorState state) => _state = state;
+    /// <summary>The page has sent a state with this name.</summary>
+    public event Action<string>? Said;
+
+    public EditorService Editor => _core.Editor;
+
+    public void Report(EditorState state)
+    {
+        _state = state;
+        Said?.Invoke(state.Name);
+    }
+
     public Task<IReadOnlyList<string>> PickToOpenAsync(bool isLayer) => Task.FromResult<IReadOnlyList<string>>([]);
     public Task<string?> PickToSaveAsync(string name, string type) => Task.FromResult<string?>(null);
     public Task<byte[]?> ReadClipboardAsync() => Task.FromResult<byte[]?>(null);
