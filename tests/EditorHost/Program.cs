@@ -9,6 +9,8 @@ using MatPixelDesktop.Core.Models;
 //   pick <file>|<file> …   save <file>   clipboard <png>                        what the next dialog and the clipboard give
 //   connect server|cloud|photo <address>   disconnect                           the connections: prints CODE <code> <page to allow it>, then CONNECTED <account>
 Console.OutputEncoding = System.Text.Encoding.UTF8;
+// The checks look for German words, also on a computer that speaks English.
+CoreLanguage.IsGerman = true;
 var folder = Path.GetFullPath(args.Length > 0 ? args[0] : throw new ArgumentException("EditorHost <data folder>"));
 Directory.CreateDirectory(folder);
 await using var app = new MatPixelApp(new AppPaths(folder) { IsSeparate = true }, "test");
