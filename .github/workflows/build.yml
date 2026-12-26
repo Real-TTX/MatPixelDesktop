@@ -95,8 +95,9 @@ jobs:
       - name: The real window with the browser of the system
         run: |
           caffeinate -d -u -t 120 & # wakes the display: without one the window cannot start
-          dotnet run --project tests/RealWindow -c Release --no-build -- "$RUNNER_TEMP/real-window-$GITHUB_RUN_ID"
-          rm -rf "$RUNNER_TEMP/real-window-$GITHUB_RUN_ID"
+          # WebKit keeps the pictures of the test in the library of the account, under the name of a program without a bundle.
+          trap 'rm -rf "$RUNNER_TEMP/real-window" ~/Library/WebKit/MatPixel' EXIT
+          dotnet run --project tests/RealWindow -c Release --no-build -- "$RUNNER_TEMP/real-window"
       - name: MatPixel.app
         run: |
           rm -rf publish packed
@@ -106,7 +107,7 @@ jobs:
           done
           caffeinate -d -u -t 20 &
           MATPIXEL_DATA_DIR="$RUNNER_TEMP/matpixel-start" packed/osx-$([ "$(uname -m)" = arm64 ] && echo arm64 || echo x64)/MatPixel.app/Contents/MacOS/MatPixel & app=$!
-          sleep 10; kill -0 $app; kill $app; grep "has started" "$RUNNER_TEMP"/matpixel-start/logs/*; rm -rf "$RUNNER_TEMP/matpixel-start"
+          sleep 10; kill -0 $app; kill $app; wait $app || true; grep "has started" "$RUNNER_TEMP"/matpixel-start/logs/*; rm -rf "$RUNNER_TEMP/matpixel-start"
           mkdir packed/all && mv packed/osx-*/*.dmg packed/osx-*/*.zip packed/all/
       - uses: actions/upload-artifact@v4
         with:
