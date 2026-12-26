@@ -205,22 +205,20 @@ internal sealed class MainWindow : MatWindow
     });
 
     /// <summary>Files of the start page, the command line, the Finder or the mouse. What cannot be opened the start page says.</summary>
-    public Task OpenAsync(IReadOnlyList<string> paths) => TryAsync(() => OpenFilesAsync([.. paths.Select(path => (Core.Files.IdOf(path), Path.GetFileName(path)))]));
+    public Task OpenAsync(IReadOnlyList<string> paths) => OpenAsync([.. paths.Select(path => (Path.GetFileName(path), (Func<Task<PictureFile>>)(() => Core.Files.OpenAsync(path))))]);
 
-    /// <param name="named">The files by their ids, with a name for the case that something is wrong.</param>
-    public Task OpenFilesAsync(IReadOnlyList<(string Id, string Name)> named) => TryAsync(async () =>
+    /// <summary>A file the start page knows, also one of a connection.</summary>
+    public Task OpenKnownAsync(KnownFile file) => OpenAsync([(file.Name, () => Core.Files.OpenKnownAsync(file.Id))]);
+
+    private Task OpenAsync(IReadOnlyList<(string Name, Func<Task<PictureFile>> Open)> wanted) => TryAsync(async () =>
     {
-        if (named.Count == 0) return;
+        if (wanted.Count == 0) return;
         await _isReady;
         var (files, problems) = (new List<PictureFile>(), new List<(string Name, HostProblem Problem)>());
-        foreach (var (id, name) in named)
+        foreach (var (name, open) in wanted)
         {
-            try { files.Add(await Task.Run(() => Core.Files.DescribeAsync(id))); }
-            catch (HostProblem problem)
-            {
-                problems.Add((name, problem));
-                if (problem.Code == HostProblem.Gone) Core.Files.Leave(id);
-            }
+            try { files.Add(await Task.Run(open)); }
+            catch (HostProblem problem) { problems.Add((name, problem)); }
         }
         if (files.Count > 0)
         {

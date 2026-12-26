@@ -59,7 +59,7 @@ public sealed record KnownFile(string Id, string Path)
 
     /// <summary>The name of the file.</summary>
     [JsonIgnore]
-    public string Name => Place?.Name ?? System.IO.Path.GetFileName(Path);
+    public string Name => Place?.Name ?? (Edit is { Name.Length: > 0 } ? Edit.Name : System.IO.Path.GetFileName(Path));
 }
 
 /// <param name="Connection">The id of the connection.</param>
@@ -68,4 +68,9 @@ public sealed record KnownFile(string Id, string Path)
 public sealed record KnownPlace(string Connection, string Key, string Name, string Folder, string? Page);
 
 /// <param name="Copy">What the place calls the copy that was saved last; empty before the first one.</param>
-public sealed record KnownEdit(string App, string Title, string Place, IReadOnlyList<string> Saves, string? Url, string Copy = "");
+public sealed record KnownEdit(string App, string Title, string Place, IReadOnlyList<string> Saves, string? Url, string Copy = "")
+{
+    /// <summary>What the photo of an order is called; the file itself is only "photo.png".</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public string? Name { get; init; }
+}

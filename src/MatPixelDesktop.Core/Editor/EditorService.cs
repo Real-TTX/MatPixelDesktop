@@ -351,7 +351,7 @@ public sealed partial class EditorService : IAsyncDisposable
         {
             var paths = await _host.PickToOpenAsync((await BodyAsync<OpenBody>(http)).AsLayer);
             var files = new List<PictureFile>();
-            foreach (var path in paths) files.Add(await _files.DescribeAsync(_files.IdOf(path), http.RequestAborted));
+            foreach (var path in paths) files.Add(await _files.OpenAsync(path, http.RequestAborted));
             return Answer(files);
         });
         app.MapPost("/host/save-as", async (HttpContext http) =>

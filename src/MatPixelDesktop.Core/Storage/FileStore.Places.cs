@@ -129,6 +129,8 @@ public sealed partial class FileStore
     /// <summary>The small picture for the start page, and for the place, which makes none itself.</summary>
     public async Task SavePreviewAsync(string id, byte[] png, CancellationToken cancellation)
     {
+        // An order is none of the start page's pictures.
+        if (Find(id) is { Place: null, Edit: not null }) return;
         SavePreview(id, png);
         if (Find(id) is { Place: { } place, Stamp.Length: > 0 }) await connections.AskAsync(place.Connection, there => there.SavePreviewAsync(place.Key, png, cancellation));
     }
@@ -138,10 +140,16 @@ public sealed partial class FileStore
     public async Task<EditedCopy> SaveCopyAsync(string id, Stream content, long? length, string contentType, CancellationToken cancellation)
     {
         if (Find(id).Edit is not { } edit) throw new HostProblem(HostProblem.Gone);
-        if (!edit.Saves.Contains(contentType == "image/png" ? "png" : "jpg")) throw new HostProblem(HostProblem.Unreadable);
+        var type = contentType == "image/png" ? "png" : "jpg";
+        if (!edit.Saves.Contains(type)) throw new HostProblem(HostProblem.Unreadable);
         return await HeldAsync(id, cancellation, async known =>
         {
-            var place = known.Place ?? throw new HostProblem(HostProblem.Gone);
+            if (known.Place is not { } place)
+            {
+                try { await PhotoOrder.AnswerAsync(known.Path, type, stream => content.CopyToAsync(stream, 1 << 20, cancellation), time.GetUtcNow(), cancellation); }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { throw HostProblem.From(exception, known.Path); }
+                return new EditedCopy($"{edit.Title}.{type}", edit.Place, null);
+            }
             var (result, copy) = await connections.AskAsync(place.Connection, there => (there as ICopyPlace ?? throw new HostProblem(HostProblem.Denied)).SaveCopyAsync(place.Key, known.Edit!.Copy, content, length, contentType, cancellation));
             Keep(id, file => file with { Edit = file.Edit! with { Copy = copy } });
             return result;

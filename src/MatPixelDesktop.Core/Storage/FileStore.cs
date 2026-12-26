@@ -68,6 +68,29 @@ public sealed partial class FileStore(string indexFile, string previewFolder, Ti
 
     // ---------------------------------------------------------------------------------------- looking
 
+    /// <summary>What somebody opens by its path: a picture, or the order of another program with its photo.</summary>
+    public async Task<PictureFile> OpenAsync(string path, CancellationToken cancellation = default)
+    {
+        if (!PhotoOrder.IsOrder(path)) return await OpenKnownAsync(IdOf(path), cancellation);
+        PhotoOrder order;
+        try { order = await Task.Run(() => PhotoOrder.Read(Path.GetFullPath(path)), cancellation).WaitAsync(Patience, cancellation); }
+        catch (TimeoutException exception) { throw new HostProblem(HostProblem.Away, exception); }
+        var id = IdOf(order.Photo);
+        Keep(id, file => file with { Edit = order.Edit });
+        return await DescribeAsync(id, cancellation);
+    }
+
+    /// <summary>A file of the start page once more; one that is gone leaves the list.</summary>
+    public async Task<PictureFile> OpenKnownAsync(string id, CancellationToken cancellation = default)
+    {
+        try { return await DescribeAsync(id, cancellation); }
+        catch (HostProblem problem) when (problem.Code == HostProblem.Gone)
+        {
+            if (_index.Read().Files.Any(file => file.Id == id)) Leave(id);
+            throw;
+        }
+    }
+
     /// <summary>The file as it is on the disk now.</summary>
     public Task<PictureFile> DescribeAsync(string id, CancellationToken cancellation = default) => Find(id).Place is not null ? DescribeThereAsync(id, cancellation) : LockedAsync(id, known => Describe(Look(known)), cancellation);
 
@@ -79,7 +102,7 @@ public sealed partial class FileStore(string indexFile, string previewFolder, Ti
         catch (HostProblem problem) when (problem.Code == HostProblem.Gone) { return Describe(Find(id) with { Stamp = "", Size = 0 }); }
     }
 
-    private PictureFile Describe(KnownFile file) => file.Place is { } place ? DescribeThere(file, place) : new(file.Id, file.Name, FolderName(file.Path), file.Stamp, file.Size);
+    private PictureFile Describe(KnownFile file) => file.Place is { } place ? DescribeThere(file, place) : new(file.Id, file.Name, file.Edit?.Place is { Length: > 0 } album ? album : FolderName(file.Path), file.Stamp, file.Size) { Edit = EditOf(file) };
 
     /// <summary>"Bilder", and on a NAS "Bilder auf server".</summary>
     internal static string FolderName(string path)
@@ -135,6 +158,8 @@ public sealed partial class FileStore(string indexFile, string previewFolder, Ti
             return;
         }
         var known = await LockedAsync(id, Look, cancellation);
+        // The photo of an order lies in a folder that will be gone: nothing for the start page.
+        isUsed &= known.Edit is null;
         FileStream source;
         try { source = await Task.Run(() => OpenShared(known.Path), cancellation).WaitAsync(Patience, cancellation); }
         catch (Exception exception) when (exception is not OperationCanceledException) { throw HostProblem.From(exception, known.Path); }
@@ -207,13 +232,9 @@ public sealed partial class FileStore(string indexFile, string previewFolder, Ti
         try
         {
             var target = await Task.Run(() => { Check(id, stamp); return TargetOf(path); }, cancellation).WaitAsync(Patience, cancellation);
-            beside = Path.Combine(Path.GetDirectoryName(target)!, $".{Guid.NewGuid():N}{Unfinished}");
-            string hash;
-            await using (var stream = new FileStream(beside, new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None, BufferSize = 0, Options = FileOptions.Asynchronous }))
-            {
-                hash = await CopyAsync(content, stream, path, cancellation);
-                stream.Flush(flushToDisk: true);
-            }
+            beside = Beside(target);
+            var hash = "";
+            await WriteWholeAsync(beside, async stream => hash = await CopyAsync(content, stream, path, cancellation));
             var file = await Task.Run(() =>
             {
                 // It took a while: somebody else may have been faster.
@@ -233,6 +254,32 @@ public sealed partial class FileStore(string indexFile, string previewFolder, Ti
         {
             if (beside is not null) Forget(beside);
             gate.Release();
+        }
+    }
+
+    private static string Beside(string target) => Path.Combine(Path.GetDirectoryName(target)!, $".{Guid.NewGuid():N}{Unfinished}");
+
+    private static async Task WriteWholeAsync(string beside, Func<Stream, Task> write)
+    {
+        await using var stream = new FileStream(beside, new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None, BufferSize = 0, Options = FileOptions.Asynchronous });
+        await write(stream);
+        stream.Flush(flushToDisk: true);
+    }
+
+    /// <summary>A file that is there as a whole or not at all, whatever has been there before.</summary>
+    internal static async Task PlaceAsync(string target, Func<Stream, Task> write, CancellationToken cancellation)
+    {
+        var beside = Beside(target);
+        try
+        {
+            await WriteWholeAsync(beside, write);
+            cancellation.ThrowIfCancellationRequested();
+            await Task.Run(() => Replace(beside, target), CancellationToken.None);
+        }
+        catch
+        {
+            Forget(beside);
+            throw;
         }
     }
 

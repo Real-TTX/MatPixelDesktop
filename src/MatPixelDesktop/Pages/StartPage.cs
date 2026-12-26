@@ -93,7 +93,7 @@ internal sealed class StartPage : Page
         if (file.Place is not { } place) return TileOf(file.Path, Ui.When(file.Used!.Value), async () => File.Exists(kept) ? await File.ReadAllBytesAsync(kept) : Window.Core.Previews.Of(file.Path), leave);
         var name = Window.Core.Connections.Find(place.Connection)?.Name ?? "";
         return TileOf(place.Name, $"{Ui.When(file.Used!.Value)} · {name}", string.Join(" / ", new[] { name, place.Folder, place.Name }.Where(step => step.Length > 0)), async () => File.Exists(kept) ? await File.ReadAllBytesAsync(kept) : await files.PictureThereAsync(file.Id),
-            () => _ = Window.OpenFilesAsync([(file.Id, place.Name)]), place.Page is { } page ? [Ui.MenuItem("external", T("Im Browser zeigen", "Show in the browser"), () => Ui.OpenExternal(page)), leave] : [leave]);
+            () => _ = Window.OpenKnownAsync(file), place.Page is { } page ? [Ui.MenuItem("external", T("Im Browser zeigen", "Show in the browser"), () => Ui.OpenExternal(page)), leave] : [leave]);
     }
 
     private Tile TileOf(string path, string detail, Func<Task<byte[]?>> preview, params MenuItem[] more) =>
