@@ -5,8 +5,9 @@ using MatPixelDesktop.Core.Infrastructure;
 using MatPixelDesktop.Core.Models;
 
 // EditorHost <data folder>: prints the address to enter and one line for everything the editor asks of the program. Ends with its input. The lines it takes:
-//   open <file>|<file> …   new   paste   theme light|dark|system   close       what the program tells the page
+//   open <file>|<file> …   new   paste   theme light|dark|system   close       what the program tells the page; an order of MatPhoto (order.mpedit) is a file like the others
 //   pick <file>|<file> …   save <file>   clipboard <png>                        what the next dialog and the clipboard give
+//   connect server|cloud|photo <address>   disconnect                           the connections: prints CODE <code> <page to allow it>, then CONNECTED <account>
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 var folder = Path.GetFullPath(args.Length > 0 ? args[0] : throw new ArgumentException("EditorHost <data folder>"));
 Directory.CreateDirectory(folder);
@@ -27,16 +28,32 @@ async Task RunAsync(string word, string rest)
 {
     switch (word)
     {
-        case "open": app.Editor.Open(await Task.WhenAll(rest.Split('|').Select(file => app.Files.DescribeAsync(app.Files.IdOf(file))))); break;
+        case "open": app.Editor.Open(await Task.WhenAll(rest.Split('|').Select(file => app.Files.OpenAsync(file)))); break;
         case "new": app.Editor.New(); break;
         case "paste": app.Editor.Paste(); break;
         case "theme": app.Editor.Theme = rest; break;
         case "close": Console.WriteLine($"CLOSED {await app.Editor.CloseAsync(TimeSpan.FromSeconds(10))}"); break;
         case "pick": host.ToOpen = rest.Split('|'); break;
         case "save": host.ToSave = rest; break;
+        case "connect": _ = ConnectAsync(rest.Split(' ')); break;
+        case "disconnect":
+            foreach (var status in app.Connections.All) await app.Connections.DisconnectAsync(status.Connection.Id);
+            Console.WriteLine("DISCONNECTED -");
+            break;
         case "clipboard": host.Clipboard = await File.ReadAllBytesAsync(rest); break;
         default: Console.WriteLine($"REFUSED {word}"); break;
     }
+}
+
+// Not waited for: the other lines go on while somebody allows it in the browser.
+async Task ConnectAsync(string[] words)
+{
+    try
+    {
+        var connection = await app.Connections.ConnectAsync(words[0], words[1], code => Console.WriteLine($"CODE {code.Code} {code.Page}"), _ => { }, CancellationToken.None);
+        Console.WriteLine($"CONNECTED {connection.Account}");
+    }
+    catch (Exception exception) { Console.WriteLine($"REFUSED {exception.Message}"); }
 }
 
 internal sealed class ConsoleHost : IEditorHost

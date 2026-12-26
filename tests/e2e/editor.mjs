@@ -1,6 +1,6 @@
 // The editor of MatPixel in a real browser with the service of this program behind it: node editor.mjs [--shots <folder>]
 // MATPIXEL_WEB=<checkout of MatPixel> takes the page from there instead of the packed files.
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { check, checked, launch, start, watch } from './lib.mjs';
 
@@ -68,6 +68,36 @@ try {
   await page.waitForSelector('dialog[open]', { timeout: 15000 });
   check(statSync(own).size === size, 'with its file, which nobody has written over');
   await shot('4-again');
+  await page.keyboard.press('Escape');
+  await page.locator('dialog[open]').waitFor({ state: 'detached' });
+  isGood();
+
+  // ---- a photo of MatPhoto on this computer: docs/EDIT.md of MatPixel, "On one computer" ----------------------------------------------------
+  const order = path.join(program.data, 'Auftrag'), inOrder = (name) => path.join(order, name);
+  mkdirSync(order);
+  writeFileSync(inOrder('photo.png'), picture);
+  writeFileSync(inOrder('order.mpedit'), JSON.stringify({ version: 1, app: 'MatPhoto', photo: 'photo.png', fileName: 'IMG_2041.CR3', title: 'IMG_2041 (bearbeitet)', place: 'Sommer 2026', saves: ['jpg', 'png'] }));
+  program.say('open ' + inOrder('order.mpedit'));
+  await state((now) => now.Name === 'IMG_2041', 'the order of MatPhoto opens its photo');
+  check((await page.locator('.mp-export').innerText()) === 'In MatPhoto speichern', 'the first button gives it back');
+  await shot('5-order');
+  const given = async () => {
+    await page.locator('.mp-export').click();
+    await page.waitForFunction(() => !matpixel.busy && !matpixel.isUnsaved(matpixel.picture));
+    const { file, at } = JSON.parse(readFileSync(inOrder('result.json'), 'utf8'));
+    return { file, at: Date.parse(at), bytes: readFileSync(inOrder(file)) };
+  };
+  const first = await given();
+  check(first.file === 'result.jpg' && first.bytes.subarray(0, 3).toString('hex') === 'ffd8ff', 'the copy lies beside the order');
+  await page.evaluate(async () => {
+    const { fillWith } = await import('/js/pixel/ui/edit.js');
+    matpixel.setColour('fore', { r: 20, g: 90, b: 200 });
+    await fillWith(matpixel);
+  });
+  await state((now) => now.Unsaved === 1, 'somebody goes on');
+  const second = await given();
+  check(second.file === 'result.jpg' && !second.bytes.equals(first.bytes) && second.at > first.at, 'and saving again is told again');
+  check(readFileSync(inOrder('photo.png')).equals(picture) && !readdirSync(order).some((name) => !['order.mpedit', 'photo.png', 'result.jpg', 'result.json'].includes(name)), 'the photo stays as it is, and nothing else is left');
   isGood();
 
   // ---- what the contract promises, asked by a page of the same origin that is no editor -----------------------------------------------
