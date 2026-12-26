@@ -474,11 +474,17 @@ internal sealed class MainWindow : MatWindow
         Close();
     }
 
+    /// <summary>
+    /// The computer logs off or shuts down: a window that stays open would refuse that for all of it. Avalonia 11.3 calls it "ApplicationShutdown" and never "OSShutdown". On a Mac "Quit" in the
+    /// Dock has the same name, so there MatPixel closes as always.
+    /// </summary>
+    internal static bool IsSessionEnd(WindowCloseReason reason) => reason == WindowCloseReason.OSShutdown || (OperatingSystem.IsWindows() && reason == WindowCloseReason.ApplicationShutdown);
+
     protected override void OnClosing(WindowClosingEventArgs e)
     {
         base.OnClosing(e);
         if (e.Cancel || _isClosed) return;
-        if (e.CloseReason is WindowCloseReason.OSShutdown)
+        if (IsSessionEnd(e.CloseReason))
         {
             // The system waits for nobody: a moment for the editor.
             if (_isReady.IsCompletedSuccessfully) Task.Run(() => Core.Editor.CloseAsync(TimeSpan.FromSeconds(3))).Wait(TimeSpan.FromSeconds(4));

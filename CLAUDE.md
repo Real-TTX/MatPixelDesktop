@@ -72,6 +72,7 @@ tests/             MatPixelDesktop.Tests, EditorHost + e2e, RealWindow
 - The window may be hidden while the editor works (start page, tray): never stop the browser then. A page nobody sees gets no frames and slow timers: nothing the program waits for may need them.
 - **Only the last event stream hears the program** (one window, one page): a test that listens itself does so from another page than the editor.
 - Texts: `T("Deutsch", "English")` side by side, one short sentence that says what to do. Words for connections are fixed: Verbindungen, Server, MatCloud, NAS, Ordner, Verbinden, Prüfen, Neu verbinden, Trennen.
+- **Updates** are loaded in the background and installed when the program ends, each build once (`update-attempt`), never while Windows logs off, and on a Mac only where the bundle can be replaced. The button in the settings tries a build again.
 - No command palette, no inline edit. Autostart and "Anwendung ins Tray minimieren" are off until somebody wants them. Never take the default program of png, jpg … away.
 - Code: Microsoft C# guidelines, file-scoped namespaces, English identifiers and comments, business logic in Core.
 - The repository is public: no private host names, no links to private things.

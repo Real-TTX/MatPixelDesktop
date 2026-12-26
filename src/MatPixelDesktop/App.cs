@@ -147,6 +147,8 @@ public sealed class App : Application
         UseTheme(settings.Theme);
         _core.LogFor<App>().LogInformation("MatPixel {Version} has started", Version);
         _updater = new Updater(_core);
+        // Windows only: "Quit" in the Dock of a Mac asks the same way, and there the script of an update outlives MatPixel.
+        if (OperatingSystem.IsWindows()) desktop.ShutdownRequested += (_, _) => _updater.IsSessionEnding = true;
         _updater.Changed += () => _tray?.ShowUpdate(_updater.Found is not null);
         // The Finder and the Dock give files by an event. macOS sends the same one for the files of the command line.
         if (TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime activatable) activatable.Activated += OnActivated;
