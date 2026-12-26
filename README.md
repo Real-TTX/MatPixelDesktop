@@ -2,6 +2,12 @@
 
 MatPixel für Windows und macOS: ein Bildeditor mit Ebenen, derselbe wie [MatPixel](https://github.com/Real-TTX/MatPixel) im Browser. Ohne Server und ohne Internet; geöffnet und gespeichert wird direkt in deinen Ordnern, auch auf einem NAS.
 
+![Der Editor: Werkzeuge links, Farbe und Ebenen rechts](docs/images/editor-light.png)
+
+| | |
+| --- | --- |
+| ![Kurven als eigene Ebene](docs/images/adjust-dark.png) | ![Die Startseite](docs/images/start-light.png) |
+
 | Variante | Repo |
 | --- | --- |
 | MatPixel im Browser | [Real-TTX/MatPixel](https://github.com/Real-TTX/MatPixel) |
