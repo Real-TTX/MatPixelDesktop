@@ -34,6 +34,7 @@ public sealed class MatPixelApp : IAsyncDisposable
         Files = new FileStore(Path.Combine(paths.DataFolder, "files.json"), previews, time, Connections);
         Connections.Removed += Files.LeavePlace;
         EditorSettings = new EditorSettings(Path.Combine(paths.DataFolder, "editor.json"), time);
+        Sync = new CloudSync(Path.Combine(paths.DataFolder, "sync.json"), Connections, EditorSettings, time, LogFor<CloudSync>());
         Previews = new Previews(previews);
         Web = web ?? WebContent.Find();
     }
@@ -44,6 +45,7 @@ public sealed class MatPixelApp : IAsyncDisposable
     public FileStore Files { get; }
     public Connections Connections { get; }
     public EditorSettings EditorSettings { get; }
+    public CloudSync Sync { get; }
     public Previews Previews { get; }
     public WebContent Web { get; }
     public EditorService Editor => _editor ?? throw new InvalidOperationException("The editor has not been started.");
@@ -87,6 +89,7 @@ public sealed class MatPixelApp : IAsyncDisposable
         log.LogInformation("The editor answers at port {Port}", editor.Port);
         _editor = editor;
         Connections.Start();
+        Sync.Start();
         _ = Task.Run(Previews.CleanUp);
     }
 
@@ -116,6 +119,7 @@ public sealed class MatPixelApp : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         if (_editor is not null) await _editor.DisposeAsync();
+        await Sync.DisposeAsync();
         await Connections.DisposeAsync();
         Web.Dispose();
         _logs.Dispose();

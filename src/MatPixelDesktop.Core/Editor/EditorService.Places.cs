@@ -54,7 +54,7 @@ public sealed partial class EditorService
             return Answer(new
             {
                 way = list.Way,
-                items = list.Items.Select(item => item.IsFolder
+                items = _files.WithPreviews(place, list.Items).Select(item => item.IsFolder
                     ? (object)new { kind = "folder", key = item.Key, name = item.Name, count = item.Count }
                     : new { kind = "file", key = item.Key, name = item.Name, changed = item.Changed?.UtcDateTime, size = item.Size, picture = item.Picture }),
                 total = list.Total
@@ -62,11 +62,11 @@ public sealed partial class EditorService
         });
         app.MapGet("/host/places/{place}/pictures/{key}", async (string place, string key, string? v, HttpContext http) =>
         {
-            var picture = await _connections.AskAsync(place, there => there.PictureAsync(key, v ?? "", http.RequestAborted));
+            var picture = await _connections.AskAsync(place, there => there.PictureAsync(key, v ?? "", http.RequestAborted)) ?? (_files.PreviewThere(place, key) is { } own ? new PlacePicture(own) : null);
             // What a server sends is shown as a picture or not at all.
-            if (picture is null || Pictures.TypeOf(picture) is not { } type) return Results.NotFound();
-            http.Response.Headers.CacheControl = v is { Length: > 0 } ? "private, max-age=31536000, immutable" : "no-store";
-            return Results.Bytes(picture, type);
+            if (picture is null || Pictures.TypeOf(picture.Content) is not { } type) return Results.NotFound();
+            http.Response.Headers.CacheControl = v is { Length: > 0 } && picture.IsLasting ? "private, max-age=31536000, immutable" : "no-store";
+            return Results.Bytes(picture.Content, type);
         });
         app.MapPost("/host/places/{place}/open", async (string place, HttpContext http) =>
         {

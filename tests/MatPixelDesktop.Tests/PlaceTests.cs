@@ -12,13 +12,13 @@ namespace MatPixelDesktop.Tests;
 /// <summary>The places of docs/HOST.md of MatPixel: what the page sees of the connections of the program.</summary>
 public sealed class PlaceTests
 {
-    private static async Task<JsonElement> JsonOf(HttpResponseMessage answer)
+    internal static async Task<JsonElement> JsonOf(HttpResponseMessage answer)
     {
         Assert.True(answer.IsSuccessStatusCode, $"{(int)answer.StatusCode} {await answer.Content.ReadAsStringAsync()}");
         return await answer.Content.ReadFromJsonAsync<JsonElement>();
     }
 
-    private static async Task<PictureFile> FileOf(HttpResponseMessage answer) => (await JsonOf(answer)).Deserialize<PictureFile>(JsonSerializerOptions.Web)!;
+    internal static async Task<PictureFile> FileOf(HttpResponseMessage answer) => (await JsonOf(answer)).Deserialize<PictureFile>(JsonSerializerOptions.Web)!;
 
     [Fact]
     public async Task A_server_is_connected_in_the_browser_and_its_key_stays_a_secret()
@@ -126,6 +126,8 @@ public sealed class PlaceTests
 
         // Open, read, save.
         var file = Assert.Single((await JsonOf(await page.PostAsync($"/host/places/{id}/open", new { keys = new[] { summer.Key } }))).Deserialize<List<PictureFile>>(JsonSerializerOptions.Web)!);
+        server.AnswersWithList = true;
+        Assert.Equal(file.Id, (await JsonOf(await page.PostAsync($"/host/places/{id}/open", new { keys = new[] { summer.Key } })))[0].GetProperty("id").GetString());
         Assert.Matches("^k[a-z2-7]{15}$", file.Id);
         Assert.Equal(("Sommer.matpixel", "Meine Bilder", "v1", 3), (file.Name, file.Folder, file.Stamp, file.Size));
         // The address is the one the person has connected, whatever the server calls itself.

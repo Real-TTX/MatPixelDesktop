@@ -1,3 +1,6 @@
+using System.Net;
+using System.Text.Json;
+using MatCloud.Contract;
 using MatDesktop;
 using MatPixelDesktop.Core.Infrastructure;
 using MatPixelDesktop.Core.Models;
@@ -76,6 +79,8 @@ public sealed class Connections : IAsyncDisposable
         return connection.Kind switch
         {
             ConnectionKind.Server => new ServerPlace(address, name, key, connection.Can),
+            ConnectionKind.Cloud => new CloudPlace(address, name, key, connection.Can),
+            ConnectionKind.Photo => new PhotoPlace(address, name, key, connection.Can),
             _ => throw new NotSupportedException(connection.Kind)
         };
     }
@@ -198,6 +203,24 @@ public sealed class Connections : IAsyncDisposable
         if (_live.Remove(id, out var live)) live.Place.Dispose();
     }
 
+    // ---------------------------------------------------------------------------------------- from other computers
+
+    /// <summary>A server that is connected on another computer of the person: it is in the list and waits for the sign-in.</summary>
+    internal void Add(string kind, string address, DateTimeOffset changed)
+    {
+        var id = PlaceAddress.IdOf(kind, address);
+        var isNew = false;
+        lock (_gate)
+            _file.Update(list => (isNew = list.Connections.All(connection => connection.Id != id)) ? list with { Connections = [.. list.Connections, new Connection(id, kind, address) { NeedsSignIn = true, Changed = changed }] } : list);
+        if (isNew) Changed?.Invoke();
+    }
+
+    /// <summary>It has been disconnected on another computer. One that works here stays: it has a key of its own.</summary>
+    internal async Task LeaveAsync(string id)
+    {
+        if (Find(id) is { State: PlaceState.SignIn }) await DisconnectAsync(id);
+    }
+
     // ---------------------------------------------------------------------------------------- connecting
 
     /// <summary>
@@ -212,7 +235,12 @@ public sealed class Connections : IAsyncDisposable
         var address = PlaceAddress.TextOf(PlaceAddress.Parse(typed));
         var id = PlaceAddress.IdOf(kind, address);
         if (kind == ConnectionKind.Cloud && All.Any(status => status.Connection.Kind == ConnectionKind.Cloud && status.Connection.Id != id)) throw new ConnectException(T("MatCloud ist schon verbunden. Trenne es zuerst.", "MatCloud is connected already. Disconnect it first."));
-        var (key, account) = await SignInAsync(address, show, open, cancellation);
+        var (key, account) = kind == ConnectionKind.Cloud ? await SignInAtCloudAsync(address, show, open, cancellation) : await SignInAsync(address, show, open, cancellation);
+        return await KeepAsync(id, kind, address, key, account, cancellation);
+    }
+
+    private async Task<Connection> KeepAsync(string id, string kind, string address, string key, string account, CancellationToken cancellation)
+    {
         var connection = new Connection(id, kind, address) { Account = account, Changed = _time.GetUtcNow() };
         using (var place = Make(connection, () => key))
         {
@@ -257,6 +285,64 @@ public sealed class Connections : IAsyncDisposable
             MatDeviceOutcome.NotSupported => throw new ConnectException(T("Unter dieser Adresse kann sich kein Programm anmelden.", "No program can sign in at this address.")),
             _ => throw new ConnectException(T("Die Anmeldung hat nicht geklappt.", "The sign-in did not work."), new InvalidOperationException(result.Detail))
         };
+    }
+
+    /// <summary>MatCloud has a sign-in of its own (docs/CONTRACT.md there).</summary>
+    private static async Task<(string Key, string Account)> SignInAtCloudAsync(string address, Action<SignInCode> show, Action<string> open, CancellationToken cancellation)
+    {
+        using var client = CloudPlace.ClientOf(address, null);
+        try
+        {
+            var start = await client.StartLinkAsync(new DeviceLinkRequest(CloudName.OfDevice, CloudName.OfPlatform, CloudName.OfVersion, CloudApps.Pixel), cancellation);
+            if (!Uri.TryCreate(start.VerificationUrl, UriKind.Absolute, out var page) || page.Scheme != Uri.UriSchemeHttps && page.Scheme != Uri.UriSchemeHttp) throw new ConnectException(NoSuchServer(ConnectionKind.Cloud));
+            show(new SignInCode(start.Code, start.VerificationUrl));
+            open(start.VerificationUrl);
+            var login = await client.WaitForLinkAsync(start, cancellation);
+            return (login.Token, login.Account.UserName);
+        }
+        catch (CloudException exception)
+        {
+            throw new ConnectException(exception switch
+            {
+                { IsForbidden: true } => T("Der Computer wurde im Browser abgelehnt.", "The computer was refused in the browser."),
+                { StatusCode: HttpStatusCode.RequestTimeout } => T("Der Code ist abgelaufen. Verbinde noch einmal.", "The code has expired. Connect once more."),
+                { Field: "app" } => T("Dieses MatCloud ist zu alt für MatPixel.", "This MatCloud is too old for MatPixel."),
+                _ => NoSuchServer(ConnectionKind.Cloud)
+            }, exception);
+        }
+        catch (Exception exception) when (exception is JsonException) { throw new ConnectException(NoSuchServer(ConnectionKind.Cloud), exception); }
+        catch (Exception exception) when (exception is HttpRequestException or IOException || exception is OperationCanceledException && !cancellation.IsCancellationRequested)
+        {
+            throw new ConnectException(T($"{new Uri(address).Authority} ist gerade nicht erreichbar.", $"{new Uri(address).Authority} cannot be reached right now."), exception);
+        }
+    }
+
+    /// <summary>
+    /// Fetches the sign-in MatLauncher has left when it installed MatPixel (<see cref="CloudHandoff"/>): MatCloud is connected without the browser. It is good for one time and one day, and stays
+    /// while MatCloud does not answer.
+    /// </summary>
+    public async Task TakeHandoverAsync()
+    {
+        if (!CloudHandoff.Exists(CloudApps.Pixel)) return;
+        if (All.Any(status => status.Connection.Kind == ConnectionKind.Cloud) || CloudHandoff.Find(CloudApps.Pixel) is not { } left)
+        {
+            CloudHandoff.Remove(CloudApps.Pixel);
+            return;
+        }
+        try
+        {
+            var address = PlaceAddress.TextOf(PlaceAddress.Parse(left.ServerUrl));
+            using var client = CloudPlace.ClientOf(address, null);
+            var login = await client.RedeemHandoffAsync(left, _ending.Token);
+            CloudHandoff.Remove(CloudApps.Pixel);
+            if (login is null) return;
+            await KeepAsync(PlaceAddress.IdOf(ConnectionKind.Cloud, address), ConnectionKind.Cloud, address, login.Token, login.Account.UserName, _ending.Token);
+            _log.LogInformation("MatCloud is connected with the sign-in of MatLauncher");
+        }
+        catch (Exception exception) when (exception is CloudException or HttpRequestException or IOException or JsonException or ConnectException or OperationCanceledException)
+        {
+            _log.LogWarning("The sign-in of MatLauncher could not be used: {Reason}", exception.Message);
+        }
     }
 
     /// <summary>At once and on the same thread; <see cref="Progress{T}"/> would come after the browser.</summary>

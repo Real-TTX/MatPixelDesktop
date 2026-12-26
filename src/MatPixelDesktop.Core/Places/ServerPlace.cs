@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using MatPixelDesktop.Core.Models;
 using MatPixelDesktop.Core.Storage;
 
@@ -44,10 +45,15 @@ public sealed class ServerPlace : ILinkPlace
         return new PlaceList(list.Way ?? [], [.. (list.Items ?? []).Where(item => item.Key is { Length: > 0 }).Select(item => new PlaceItem(item.Key!, item.Name ?? "", item.Kind == "folder", item.Count, item.Changed, item.Size ?? 0, item.Picture))], list.Total);
     }
 
-    public Task<byte[]?> PictureAsync(string key, string version, CancellationToken cancellation) => _http.BytesAsync($"{Mine}pictures/{Word(key)}?v={Word(version)}", PictureLimit, cancellation);
+    public Task<PlacePicture?> PictureAsync(string key, string version, CancellationToken cancellation) => _http.PictureAsync($"{Mine}pictures/{Word(key)}?v={Word(version)}", PictureLimit, cancellation);
 
-    public async Task<IReadOnlyList<PlaceFile>> DescribeAsync(IReadOnlyList<string> keys, CancellationToken cancellation) =>
-        [.. (await _http.ReadAsync<List<FileAnswer>>(HttpMethod.Post, Mine + "open", new { keys }, cancellation) ?? []).Select(FileOf)];
+    public async Task<IReadOnlyList<PlaceFile>> DescribeAsync(IReadOnlyList<string> keys, CancellationToken cancellation)
+    {
+        // A list, as docs/HOST.md has it, or one in an object, as the server of MatPixel answers: the page knows both, too.
+        var answer = await _http.GetAsync<JsonElement>(HttpMethod.Post, Mine + "open", new { keys }, cancellation);
+        if (answer.ValueKind == JsonValueKind.Object && answer.TryGetProperty("files", out var files)) answer = files;
+        return [.. _http.Read<List<FileAnswer>>(answer).Select(FileOf)];
+    }
 
     public async Task ReadAsync(string key, Func<PlaceFile, Stream> begin, CancellationToken cancellation)
     {

@@ -124,7 +124,23 @@ public sealed partial class FileStore
 
     /// <summary>The small picture the place has; null while it is not there to ask.</summary>
     public async Task<byte[]?> PictureThereAsync(string id) =>
-        Find(id).Place is { } place && connections.Find(place.Connection)?.State == PlaceState.Ok ? await connections.AskAsync(place.Connection, there => there.PictureAsync(place.Key, "", CancellationToken.None)) : null;
+        Find(id).Place is { } place && connections.Find(place.Connection)?.State == PlaceState.Ok ? (await connections.AskAsync(place.Connection, there => there.PictureAsync(place.Key, "", CancellationToken.None)))?.Content : null;
+
+    /// <summary>For a place without small pictures: those the editor has made on this computer, as long as the files are the same.</summary>
+    internal IReadOnlyList<PlaceItem> WithPreviews(string connection, IReadOnlyList<PlaceItem> items)
+    {
+        if (items.All(item => item.Stamp.Length == 0)) return items;
+        var known = _index.Read().Files.Where(file => file.Place?.Connection == connection).ToLookup(file => file.Place!.Key);
+        return [.. items.Select(item => item.Picture is null && item.Stamp.Length > 0 && known[item.Key].FirstOrDefault(file => file.Stamp == item.Stamp) is { } file && new FileInfo(PreviewOf(file.Id)) is { Exists: true } picture
+            ? item with { Picture = picture.LastWriteTimeUtc.Ticks.ToString("x", System.Globalization.CultureInfo.InvariantCulture) } : item)];
+    }
+
+    internal byte[]? PreviewThere(string connection, string key)
+    {
+        if (_index.Read().Files.FirstOrDefault(file => file.Place is { } place && place.Connection == connection && place.Key == key) is not { } file) return null;
+        try { return File.ReadAllBytes(PreviewOf(file.Id)); }
+        catch (IOException) { return null; }
+    }
 
     /// <summary>The small picture for the start page, and for the place, which makes none itself.</summary>
     public async Task SavePreviewAsync(string id, byte[] png, CancellationToken cancellation)

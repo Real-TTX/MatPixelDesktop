@@ -82,6 +82,7 @@ internal abstract class FakeServer : IAsyncDisposable
         return key;
     }
 
+    protected void Forget(HttpContext http) { lock (_keys) _keys.Remove(KeyOf(http)); }
     private static string KeyOf(HttpContext http) => http.Request.Headers.Authorization.ToString() is { Length: > 7 } word ? word[7..] : "";
     protected bool Knows(HttpContext http) { lock (_keys) return _keys.Contains(KeyOf(http)); }
 
@@ -118,6 +119,8 @@ internal sealed class FakePixel : FakeServer
     public List<Picture> Pictures { get; } = [];
     public string[] Can { get; set; } = ["pictures", "links", "settings", "edits"];
     public bool IsFull { get; set; }
+    /// <summary>The files that are opened: as docs/HOST.md of MatPixel has them; else as its server answers.</summary>
+    public bool AnswersWithList { get; set; }
     public List<string> Mails { get; } = [];
     public string Product { get; set; } = "MatPixel";
 
@@ -150,7 +153,7 @@ internal sealed class FakePixel : FakeServer
         api.MapPost("/places/mine/open", (JsonElement body) =>
         {
             var files = body.GetProperty("keys").EnumerateArray().Select(key => Find(key.GetString()!)).ToList();
-            return files.Contains(null) ? Refuse("gone", 404) : Results.Json(files.Select(file => FileOf(file!)));
+            return files.Contains(null) ? Refuse("gone", 404) : AnswersWithList ? Results.Json(files.Select(file => FileOf(file!))) : Results.Json(new { files = files.Select(file => FileOf(file!)) });
         });
         api.MapPost("/places/mine/save-as", (JsonElement body) =>
         {

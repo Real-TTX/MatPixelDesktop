@@ -5,7 +5,7 @@ public static class ConnectionKind
 {
     public const string Server = "server", Cloud = "cloud", Photo = "photo";
     /// <summary>What a person can connect, in the order they are offered.</summary>
-    public static readonly IReadOnlyList<string> All = [Server];
+    public static readonly IReadOnlyList<string> All = [Server, Cloud, Photo];
 }
 
 /// <summary>What MatPixel is connected to: a MatPixel server, MatCloud or a MatPhoto server.</summary>

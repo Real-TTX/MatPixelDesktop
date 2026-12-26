@@ -20,16 +20,12 @@ internal sealed class PlaceHttp(Uri address, string name, Func<string?> key) : I
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     /// <summary>What a server may say itself; the rest follows from the status.</summary>
     private static readonly HashSet<string> Known = [HostProblem.Gone, HostProblem.Away, HostProblem.Denied, HostProblem.Changed, HostProblem.Unreadable, HostProblem.SignIn, HostProblem.Full, HostProblem.Address, HostProblem.Mail];
-    /// <summary>"MatPixel/0.2.0".</summary>
-    public static readonly string UserAgent = $"MatPixel/{typeof(PlaceHttp).Assembly.GetName().Version?.ToString(3)} ({(OperatingSystem.IsMacOS() ? "macos" : "windows")})";
+    /// <summary>"0.2.57".</summary>
+    public static readonly string ProgramVersion = System.Version.TryParse(typeof(PlaceHttp).Assembly.GetCustomAttribute<AssemblyFileVersionAttribute>()?.Version, out var version) ? version.ToString(3) : "0.0.0";
+    /// <summary>"MatPixel/0.2.57 (windows)".</summary>
+    public static readonly string UserAgent = $"MatPixel/{ProgramVersion} ({(OperatingSystem.IsMacOS() ? "macos" : "windows")})";
 
-    private readonly HttpClient _http = new(new SocketsHttpHandler
-    {
-        // The key goes to this server and to no other.
-        AllowAutoRedirect = false, UseCookies = false, ConnectTimeout = TimeSpan.FromSeconds(10), PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-        // The server may say no before a large picture is on its way.
-        Expect100ContinueTimeout = TimeSpan.FromSeconds(5), ActivityHeadersPropagator = null
-    }) { Timeout = Timeout.InfiniteTimeSpan };
+    private readonly HttpClient _http = new(NewHandler()) { Timeout = Timeout.InfiniteTimeSpan };
     private readonly Lazy<string?> _key = new(key);
 
     public Uri Address => address;
@@ -37,10 +33,21 @@ internal sealed class PlaceHttp(Uri address, string name, Func<string?> key) : I
     public TimeSpan Patience { get; init; } = TimeSpan.FromSeconds(30);
     /// <summary>After a large picture has arrived there, before the server has put it away.</summary>
     public TimeSpan UploadPatience { get; init; } = TimeSpan.FromMinutes(5);
+    /// <summary>What every request tells besides the key.</summary>
+    public (string Name, string Value)? Header { get; init; }
     /// <summary>A server that says 401 to a request it does not know: then only one with a reason means the key.</summary>
     public bool HasSilentRefusals { get; init; }
 
-    public async Task<T> GetAsync<T>(string path, CancellationToken cancellation) => await ReadAsync<T>(HttpMethod.Get, path, null, cancellation) ?? throw NoServer();
+    internal static SocketsHttpHandler NewHandler() => new()
+    {
+        // The key goes to this server and to no other.
+        AllowAutoRedirect = false, UseCookies = false, ConnectTimeout = TimeSpan.FromSeconds(10), PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+        // The server may say no before a large picture is on its way.
+        Expect100ContinueTimeout = TimeSpan.FromSeconds(5), ActivityHeadersPropagator = null
+    };
+
+    public Task<T> GetAsync<T>(string path, CancellationToken cancellation) => GetAsync<T>(HttpMethod.Get, path, null, cancellation);
+    public async Task<T> GetAsync<T>(HttpMethod method, string path, object? body, CancellationToken cancellation) => await ReadAsync<T>(method, path, body, cancellation) ?? throw NoServer();
 
     /// <returns>Null when the server answered <c>null</c>.</returns>
     public async Task<T?> ReadAsync<T>(HttpMethod method, string path, object? body, CancellationToken cancellation)
@@ -56,11 +63,18 @@ internal sealed class PlaceHttp(Uri address, string name, Func<string?> key) : I
         catch (Exception exception) when (exception is IOException or HttpRequestException or TimeoutException) { throw Away(exception); }
     }
 
+    /// <summary>A part of an answer.</summary>
+    public T Read<T>(JsonElement part)
+    {
+        try { return part.Deserialize<T>(Json) ?? throw NoServer(); }
+        catch (JsonException exception) { throw NoServer(exception); }
+    }
+
     public async Task DoAsync(HttpMethod method, string path, object? body, CancellationToken cancellation) =>
         (await SendAsync(method, path, body is null ? null : JsonContent.Create(body, options: Json), cancellation)).Dispose();
 
-    /// <summary>A small answer as it is; null when there is none.</summary>
-    public async Task<byte[]?> BytesAsync(string path, long limit, CancellationToken cancellation)
+    /// <summary>A small picture; null when there is none.</summary>
+    public async Task<PlacePicture?> PictureAsync(string path, long limit, CancellationToken cancellation)
     {
         try
         {
@@ -68,7 +82,7 @@ internal sealed class PlaceHttp(Uri address, string name, Func<string?> key) : I
             if (answer.StatusCode == HttpStatusCode.NoContent || answer.Content.Headers.ContentLength > limit) return null;
             var content = new MemoryStream();
             await CopyAsync(answer, content, cancellation);
-            return content.Length > limit ? null : content.ToArray();
+            return content.Length > limit ? null : new PlacePicture(content.ToArray(), answer.Headers.CacheControl?.NoStore != true);
         }
         catch (HostProblem problem) when (problem.Code == HostProblem.Gone) { return null; }
     }
@@ -119,6 +133,7 @@ internal sealed class PlaceHttp(Uri address, string name, Func<string?> key) : I
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", secret);
         request.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
         request.Headers.AcceptLanguage.ParseAdd(Infrastructure.CoreLanguage.IsGerman ? "de" : "en");
+        if (Header is var (word, value)) request.Headers.TryAddWithoutValidation(word, value);
         change?.Invoke(request);
         using var own = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         if (ending is null) own.CancelAfter(Patience);
@@ -146,20 +161,22 @@ internal sealed class PlaceHttp(Uri address, string name, Func<string?> key) : I
             catch (Exception exception) when (exception is JsonException or IOException or HttpRequestException or TimeoutException) { }
         }
         var status = (int)answer.StatusCode;
-        var code = said?.Error is { } error && Known.Contains(error) ? error : status switch
-        {
-            401 => HasSilentRefusals && said?.Message is null ? HostProblem.Gone : HostProblem.SignIn,
-            403 => HostProblem.Denied,
-            404 or 410 => HostProblem.Gone,
-            409 or 412 => HostProblem.Changed,
-            415 or 422 => HostProblem.Unreadable,
-            507 or 413 => HostProblem.Full,
-            // 429: it is there and has no time.
-            429 or 502 or 503 or 504 => HostProblem.Away,
-            _ => HostProblem.Failed
-        };
+        var code = said?.Error is { } error && Known.Contains(error) ? error : HasSilentRefusals && status == 401 && said?.Message is null ? HostProblem.Gone : CodeOf(status);
         return new HostProblem(code, new PlaceAnswerException(status, said?.Message), place: name);
     }
+
+    internal static string CodeOf(int status) => status switch
+    {
+        401 => HostProblem.SignIn,
+        403 => HostProblem.Denied,
+        404 or 410 => HostProblem.Gone,
+        409 or 412 => HostProblem.Changed,
+        415 or 422 => HostProblem.Unreadable,
+        507 or 413 => HostProblem.Full,
+        // 429: it is there and has no time.
+        429 or 502 or 503 or 504 => HostProblem.Away,
+        _ => HostProblem.Failed
+    };
 
     private HostProblem Away(Exception? inner = null) => new(HostProblem.Away, inner, place: name);
     private HostProblem NoServer(Exception? inner = null) => new(HostProblem.Failed, inner ?? new PlaceAnswerException(200, "an answer without content"), place: name);
@@ -195,4 +212,6 @@ internal sealed class PlaceHttp(Uri address, string name, Func<string?> key) : I
 public sealed class PlaceAnswerException(int status, string? message) : Exception($"The server answered {status}{(message is null ? "" : ": " + message)}")
 {
     public int Status { get; } = status;
+    /// <summary>In the words of the server; null when it gave no reason.</summary>
+    public string? Said { get; } = message;
 }

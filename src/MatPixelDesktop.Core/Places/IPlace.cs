@@ -17,7 +17,7 @@ public interface IPlace : IDisposable
 
     /// <summary>The small picture of a file; null when there is none.</summary>
     /// <param name="version">The <see cref="PlaceItem.Picture"/> of the list, or empty.</param>
-    Task<byte[]?> PictureAsync(string key, string version, CancellationToken cancellation);
+    Task<PlacePicture?> PictureAsync(string key, string version, CancellationToken cancellation);
 
     /// <summary>The files as they are now, in the order of the keys.</summary>
     Task<IReadOnlyList<PlaceFile>> DescribeAsync(IReadOnlyList<string> keys, CancellationToken cancellation);
@@ -72,12 +72,19 @@ public sealed record PlaceQuery(string Folder = "", string Search = "", int Offs
 
 public sealed record PlaceStep(string Key, string Name);
 
+/// <param name="IsLasting">False for a picture that only stands in for the right one: nobody keeps it.</param>
+public sealed record PlacePicture(byte[] Content, bool IsLasting = true);
+
 /// <param name="Way">From the top down to the folder itself.</param>
 public sealed record PlaceList(IReadOnlyList<PlaceStep> Way, IReadOnlyList<PlaceItem> Items, int Total);
 
 /// <param name="Count">How much is in a folder; null when the place does not say.</param>
 /// <param name="Picture">A word that changes with the small picture; null when there is none.</param>
-public sealed record PlaceItem(string Key, string Name, bool IsFolder, int? Count = null, DateTimeOffset? Changed = null, long Size = 0, string? Picture = null);
+public sealed record PlaceItem(string Key, string Name, bool IsFolder, int? Count = null, DateTimeOffset? Changed = null, long Size = 0, string? Picture = null)
+{
+    /// <summary>Of a place without small pictures: the one of this computer is shown as long as the file has this stamp.</summary>
+    public string Stamp { get; init; } = "";
+}
 
 /// <param name="Folder">In short and for people; empty when the place itself says it all.</param>
 /// <param name="Page">The picture in a browser.</param>
