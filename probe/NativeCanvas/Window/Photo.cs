@@ -5,9 +5,14 @@ using SkiaSharp;
 namespace NativeCanvas.Window;
 
 /// <summary>A picture of the own window, also while nobody looks at the screen.</summary>
-[SupportedOSPlatform("windows")]
 internal static class Photo
 {
+    public static void Save(nint window, string file)
+    {
+        if (OperatingSystem.IsWindows()) SaveOnWindows(window, file);
+        else if (OperatingSystem.IsMacOS()) MacEye.Save(window, file);
+    }
+
     [StructLayout(LayoutKind.Sequential)] private struct Box { public int Left, Top, Right, Bottom; }
     [DllImport("user32.dll")] private static extern bool GetWindowRect(nint window, out Box box);
     [DllImport("user32.dll")] private static extern bool PrintWindow(nint window, nint dc, uint flags);
@@ -17,7 +22,8 @@ internal static class Photo
     [DllImport("gdi32.dll")] private static extern nint SelectObject(nint dc, nint thing);
     [DllImport("gdi32.dll")] private static extern nint CreateDIBSection(nint dc, int[] info, uint usage, out nint bits, nint section, uint offset);
 
-    public static void Save(nint window, string file)
+    [SupportedOSPlatform("windows")]
+    private static void SaveOnWindows(nint window, string file)
     {
         GetWindowRect(window, out var box);
         var (w, h) = (box.Right - box.Left, box.Bottom - box.Top);

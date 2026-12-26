@@ -4,7 +4,6 @@ using System.Runtime.Versioning;
 namespace NativeCanvas.Window;
 
 /// <summary>A hand for the measurements: a mouse that is posted to one window, or a pen the system believes in.</summary>
-[SupportedOSPlatform("windows")]
 internal abstract class Hand : IDisposable
 {
     public abstract void Hover(int x, int y);
@@ -14,6 +13,7 @@ internal abstract class Hand : IDisposable
     public virtual void Dispose() { }
 
     /// <summary>The messages of Windows go to the window itself: the pointer of the person stays where it is.</summary>
+    [SupportedOSPlatform("windows")]
     internal sealed class Mouse(nint window) : Hand
     {
         [StructLayout(LayoutKind.Sequential)] private struct Spot { public int X, Y; }
@@ -34,6 +34,7 @@ internal abstract class Hand : IDisposable
     }
 
     /// <summary>A pen of the system itself: it moves the pointer of the person, so only where nobody works (the CI).</summary>
+    [SupportedOSPlatform("windows")]
     internal sealed unsafe class Pen : Hand
     {
         [StructLayout(LayoutKind.Explicit, Size = 152)]

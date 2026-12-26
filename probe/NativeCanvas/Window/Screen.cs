@@ -6,7 +6,7 @@ namespace NativeCanvas.Window;
 
 /// <summary>Watches one pixel of the screen of Windows: what the desktop shows, whoever drew it. The time is the one of the composition, when the system tells it.</summary>
 [SupportedOSPlatform("windows")]
-internal sealed unsafe class ScreenEye : IDisposable
+internal sealed unsafe class ScreenEye : IEye
 {
     [StructLayout(LayoutKind.Sequential)]
     private struct FrameInfo { public long Present, Mouse; public uint Frames; public int Coalesced, Masked, X, Y, Visible; public uint Meta, Shape; }
@@ -57,7 +57,6 @@ internal sealed unsafe class ScreenEye : IDisposable
 
     public string? Problem { get; }
 
-    /// <summary>True when the system tells when a picture was shown.</summary>
     public bool IsExact => _look != 0;
 
     public string Name => IsExact ? "Desktop Duplication" : "GetPixel";

@@ -47,7 +47,7 @@ internal static class Program
             case "pixels":
                 using (var card = Offscreen.Start()) Measure.Pixels(new Gl(card.Find), args[1]);
                 return 0;
-            case "latency" when OperatingSystem.IsWindows():
+            case "latency":
                 ProbeApp.Work = async window =>
                 {
                     // direct-mouse, control-pen, web-pressure …

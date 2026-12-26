@@ -18,7 +18,7 @@ internal static class Cost
         var ready = (DateTime.Now - self.StartTime).TotalSeconds;
         if (isEmpty) return $"{side}: ready after {ready:0.00} s";
         // The same picture on both sides: 24 megapixels, four full layers.
-        if (side == Side.Web) await window.Web!.SpeedAsync(4, frames: 2);
+        if (side == Side.Web) await window.Web!.SpeedAsync(4, frames: 30);
         else window.Easel.Show(NativeCanvas.Core.Document.Noise(6000, 4000, 4, "normal", "multiply", "overlay", "softLight"));
         await Task.Delay(4000);
         self.Refresh();

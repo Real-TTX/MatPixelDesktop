@@ -33,7 +33,8 @@ internal sealed class ProbeApp : Application
         desktop.MainWindow = window;
         if (Work is { } work)
         {
-            window.ShowActivated = false;
+            // A page takes no click in a window that is not the active one of its program; on Windows the messages need none.
+            window.ShowActivated = OperatingSystem.IsMacOS();
             window.Opened += async (_, _) =>
             {
                 try { await work(window); }

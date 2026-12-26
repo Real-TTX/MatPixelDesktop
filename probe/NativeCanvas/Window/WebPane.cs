@@ -29,6 +29,8 @@ internal sealed class WebPane : Panel, IEditorHost
         Browser = Browsers.Make(new BrowserOptions(Path.Combine(_folder, "browser"), IsSeparate: true, IsDeveloper: true));
         Children.Add(Browser.Control);
         await Browser.StartAsync();
+        // A locked screen counts as a window nobody sees: then the page would hardly work.
+        if (Browser is WebKitBrowser page) page.CountAsSeen();
         Browser.Navigate(_core.Editor.Address);
         while (await AskAsync("document.querySelector('#mp-editor[data-ready]') ? 'ready' : 'waiting'") != "ready") await Task.Delay(100);
     }
