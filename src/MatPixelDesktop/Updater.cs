@@ -17,11 +17,12 @@ internal sealed class Updater : IDisposable
     private string? _package;
     private bool _isBusy, _isStarted;
 
-    public Updater(MatPixelApp core)
+    /// <param name="updates">Another place to look for new versions (tests).</param>
+    public Updater(MatPixelApp core, Updates? updates = null)
     {
         _core = core;
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("MatPixel");
-        _updates = new Updates(core.Paths, _http, App.Channel, App.Build, core.LogFor<Updater>());
+        _updates = updates ?? new Updates(core.Paths, _http, App.Channel, App.Build, core.LogFor<Updater>());
         _timer.Tick += (_, _) => _ = LookAsync();
         if (!CanUpdate) return;
         _timer.Start();
@@ -56,22 +57,27 @@ internal sealed class Updater : IDisposable
         _updates.Start(_package, startsAgain: true);
     }
 
+    /// <summary>
+    /// Windows logs off or shuts down. It would end the setup of an update halfway, and that build would then count as one that failed: the update waits until somebody closes MatPixel.
+    /// </summary>
+    public bool IsSessionEnding { get; set; }
+
     public void InstallAtEnd()
     {
-        if (_package is null || _isStarted || !_core.Settings.Read().UpdatesItself) return;
+        if (_package is null || _isStarted || IsSessionEnding || !_core.Settings.Read().UpdatesItself) return;
         _isStarted = true;
         try { _updates.Start(_package, startsAgain: false); }
-        catch (Exception exception) when (exception is IOException or InvalidOperationException or System.ComponentModel.Win32Exception) { _core.LogFor<Updater>().LogWarning("The update could not start: {Reason}", exception.Message); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception) { _core.LogFor<Updater>().LogWarning("The update could not start: {Reason}", exception.Message); }
     }
 
-    private async Task LookAsync()
+    internal async Task LookAsync()
     {
         if (_isBusy || !_core.Settings.Read().UpdatesItself || _package is not null || DateTimeOffset.UtcNow < _next) return;
         _isBusy = true;
         try
         {
             if (_next == default) await Task.Run(_updates.CleanUp);
-            if (await CheckAsync()) await LoadAsync();
+            if (await CheckAsync() && _updates.MayInstallItself(Found!)) await LoadAsync();
         }
         catch (Exception exception) when (exception is HttpRequestException or IOException or UnauthorizedAccessException or OperationCanceledException)
         {
