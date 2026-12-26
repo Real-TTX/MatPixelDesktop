@@ -1,6 +1,8 @@
+using MatDesktop;
 using MatPixelDesktop.Core.Editor;
 using MatPixelDesktop.Core.Infrastructure;
 using MatPixelDesktop.Core.Models;
+using MatPixelDesktop.Core.Places;
 using MatPixelDesktop.Core.Storage;
 
 namespace MatPixelDesktop.Core.Business;
@@ -19,14 +21,19 @@ public sealed class MatPixelApp : IAsyncDisposable
     private readonly JsonFile<EditorState> _session;
     private EditorService? _editor;
 
-    public MatPixelApp(AppPaths paths, string version, TimeProvider? time = null, WebContent? web = null)
+    /// <param name="tokens">Where the keys of the connections lie; tests have one of their own.</param>
+    public MatPixelApp(AppPaths paths, string version, TimeProvider? time = null, WebContent? web = null, MatTokenStore? tokens = null)
     {
+        time ??= TimeProvider.System;
         (Paths, Version) = (paths, version);
         _logs = LoggerFactory.Create(logging => logging.AddProvider(new FileLog(paths.LogFolder)));
         Settings = new JsonFile<AppSettings>(paths.SettingsFile);
         _session = new JsonFile<EditorState>(Path.Combine(paths.DataFolder, "session.json"));
         var previews = Path.Combine(paths.DataFolder, "previews");
-        Files = new FileStore(Path.Combine(paths.DataFolder, "files.json"), previews, time ?? TimeProvider.System);
+        Connections = new Connections(Path.Combine(paths.DataFolder, "connections.json"), tokens ?? new MatTokenStore(paths.KeyName), time, LogFor<Connections>());
+        Files = new FileStore(Path.Combine(paths.DataFolder, "files.json"), previews, time, Connections);
+        Connections.Removed += Files.LeavePlace;
+        EditorSettings = new EditorSettings(Path.Combine(paths.DataFolder, "editor.json"), time);
         Previews = new Previews(previews);
         Web = web ?? WebContent.Find();
     }
@@ -35,6 +42,8 @@ public sealed class MatPixelApp : IAsyncDisposable
     public string Version { get; }
     public JsonFile<AppSettings> Settings { get; }
     public FileStore Files { get; }
+    public Connections Connections { get; }
+    public EditorSettings EditorSettings { get; }
     public Previews Previews { get; }
     public WebContent Web { get; }
     public EditorService Editor => _editor ?? throw new InvalidOperationException("The editor has not been started.");
@@ -59,7 +68,7 @@ public sealed class MatPixelApp : IAsyncDisposable
     public async Task StartEditorAsync(IEditorHost host, TimeSpan? patience = null)
     {
         var settings = Settings.Read();
-        var editor = new EditorService(Web, Files, host, Version) { Theme = settings.Theme, Language = CoreLanguage.IsGerman ? "de" : "en" };
+        var editor = new EditorService(Web, Files, Connections, EditorSettings, host, Version) { Theme = settings.Theme, Language = CoreLanguage.IsGerman ? "de" : "en" };
         editor.Failed += exception => LogFor<EditorService>().LogError(exception, "The editor asked for something that did not work");
         var log = LogFor<MatPixelApp>();
         if (Web.Folder is { } folder) log.LogInformation("The editor comes from {Folder}", folder);
@@ -77,6 +86,7 @@ public sealed class MatPixelApp : IAsyncDisposable
         }
         log.LogInformation("The editor answers at port {Port}", editor.Port);
         _editor = editor;
+        Connections.Start();
         _ = Task.Run(Previews.CleanUp);
     }
 
@@ -106,6 +116,7 @@ public sealed class MatPixelApp : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         if (_editor is not null) await _editor.DisposeAsync();
+        await Connections.DisposeAsync();
         Web.Dispose();
         _logs.Dispose();
     }

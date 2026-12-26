@@ -6,23 +6,33 @@ namespace MatPixelDesktop.Core.Storage;
 public sealed class HostProblem : Exception
 {
     public const string Gone = "gone", Away = "away", Denied = "denied", Changed = "changed", Unreadable = "unreadable", Failed = "failed";
+    /// <summary>Of the places: connect again, no space left, and what can be wrong with a mail.</summary>
+    public const string SignIn = "signin", Full = "full", Address = "address", Mail = "mail";
 
-    public HostProblem(string code, Exception? inner = null, Models.PictureFile? file = null) : base(code, inner) => (Code, File) = (code, file);
+    /// <param name="place">The name of the connection it is about; null for the files of this computer.</param>
+    public HostProblem(string code, Exception? inner = null, Models.PictureFile? file = null, string? place = null) : base(code, inner) => (Code, File, Place) = (code, file, place);
 
     public string Code { get; }
 
     /// <summary>With <see cref="Changed"/>: the file as it is on the disk now.</summary>
     public Models.PictureFile? File { get; }
 
+    public string? Place { get; }
+
     /// <summary>The same for a person, on the start page.</summary>
     public string Text => Code switch
     {
         Gone => T("Die Datei gibt es nicht mehr.", "The file is no longer there."),
+        Away when Place is not null => T($"{Place} ist gerade nicht erreichbar.", $"{Place} cannot be reached right now."),
         Away => T("Das Laufwerk oder NAS ist gerade nicht erreichbar.", "The drive or NAS cannot be reached right now."),
         Denied => T("MatPixel darf hier nicht lesen oder schreiben.", "MatPixel may not read or write here."),
         Changed => T("Die Datei wurde inzwischen geändert.", "The file has been changed in the meantime."),
+        SignIn => T($"Verbinde {Place} neu.", $"Connect {Place} again."),
+        Full => Place is null ? T("Auf dem Laufwerk ist kein Platz mehr.", "The drive is full.") : T($"Bei {Place} ist kein Platz mehr.", $"{Place} has no space left."),
+        Address => T("Das ist keine E-Mail-Adresse.", "That is not an e-mail address."),
+        Mail => T("Die Mail ging nicht hinaus.", "The mail could not be sent."),
         Unreadable => T("MatPixel kann diese Datei nicht lesen.", "MatPixel cannot read this file."),
-        _ => IsFull(InnerException) ? T("Auf dem Laufwerk ist kein Platz mehr.", "The drive is full.") : T("Das hat nicht geklappt.", "That did not work.")
+        _ => T("Das hat nicht geklappt.", "That did not work.")
     };
 
     // The numbers of Windows for "nobody there": a drive that is not ready, a server, a share, a line that is gone.
@@ -41,9 +51,10 @@ public sealed class HostProblem : Exception
             UnauthorizedAccessException or SecurityException => Denied,
             FileNotFoundException or DirectoryNotFoundException or DriveNotFoundException => IsRootThere(path) ? Gone : Away,
             TimeoutException => Away,
+            IOException io when IsFull(io) => Full,
             IOException io when IsAway(io) => Away,
             IOException io when OperatingSystem.IsWindows() && DeniedOnWindows.Contains(io.HResult & 0xFFFF) => Denied,
-            IOException io when !IsFull(io) && !IsRootThere(path) => Away,
+            IOException when !IsRootThere(path) => Away,
             _ => Failed
         };
         return new HostProblem(code, exception);

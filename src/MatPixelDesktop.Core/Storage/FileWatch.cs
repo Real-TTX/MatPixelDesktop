@@ -15,6 +15,8 @@ public sealed class FileWatch : IAsyncDisposable
         /// <summary>The last one the page was told of: nobody hears of the same change twice.</summary>
         public string Told { get; set; } = known;
         public bool IsAsked { get; set; }
+        /// <summary>A server is asked less often than a disk.</summary>
+        public long Next { get; set; }
     }
 
     private readonly Dictionary<string, Watched> _files = [];
@@ -61,7 +63,8 @@ public sealed class FileWatch : IAsyncDisposable
             while (await timer.WaitForNextTickAsync(_ending.Token))
             {
                 List<string> ids;
-                lock (_gate) ids = [.. _files.Where(file => !file.Value.IsAsked).Select(file => file.Key)];
+                var now = Environment.TickCount64;
+                lock (_gate) ids = [.. _files.Where(file => !file.Value.IsAsked && file.Value.Next <= now).Select(file => file.Key)];
                 // A share that hangs holds up nobody but itself.
                 foreach (var id in ids) _ = AskAsync(id);
             }
@@ -71,9 +74,12 @@ public sealed class FileWatch : IAsyncDisposable
 
     private async Task AskAsync(string id)
     {
+        var pause = _store.WatchEvery(id);
         lock (_gate)
         {
             if (!_files.TryGetValue(id, out var file)) return;
+            file.Next = pause is { } wait ? Environment.TickCount64 + (long)wait.TotalMilliseconds : long.MaxValue;
+            if (pause is null) return;
             file.IsAsked = true;
         }
         PictureFile? now = null;

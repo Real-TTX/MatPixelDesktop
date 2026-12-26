@@ -68,4 +68,5 @@ internal sealed class ConsoleHost : IEditorHost
 
     public void Report(EditorState state) => Console.WriteLine("STATE " + JsonSerializer.Serialize(state));
     public void Show(HostPage page) => Console.WriteLine($"SHOW {page}");
+    public void Visit(Uri page) => Console.WriteLine($"VISIT {page.AbsoluteUri}");
 }

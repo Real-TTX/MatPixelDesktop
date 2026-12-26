@@ -39,6 +39,15 @@ public static class Pictures
 #endif
     }
 
+    /// <summary>"image/png" and the like for what every browser shows; null for everything else.</summary>
+    internal static string? TypeOf(ReadOnlySpan<byte> content)
+    {
+        if (content.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47])) return "image/png";
+        if (content.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF])) return "image/jpeg";
+        if (content.StartsWith("GIF8"u8)) return "image/gif";
+        return content.Length > 12 && content.StartsWith("RIFF"u8) && content[8..12].SequenceEqual("WEBP"u8) ? "image/webp" : null;
+    }
+
     /// <summary>"tiff", "heic" or null.</summary>
     internal static string? KindOf(ReadOnlySpan<byte> content)
     {

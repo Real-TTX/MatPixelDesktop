@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Threading.Channels;
 using MatPixelDesktop.Core.Imaging;
 using MatPixelDesktop.Core.Models;
+using MatPixelDesktop.Core.Places;
 using MatPixelDesktop.Core.Storage;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -22,7 +23,7 @@ namespace MatPixelDesktop.Core.Editor;
 /// The other end of the editor: an address on this computer that delivers its page and answers its requests (docs/HOST.md of MatPixel, <c>/host/…</c>). It answers nobody who does not have
 /// the key the program makes at every start.
 /// </summary>
-public sealed class EditorService : IAsyncDisposable
+public sealed partial class EditorService : IAsyncDisposable
 {
     private const string Cookie = "matpixel-key", Header = "X-MatPixel", StampHeader = "X-Stamp", EnterPath = "/app/enter", PagePath = "/Editor", EventPath = "/host/events";
     private const int PreviewLimit = 2 * 1024 * 1024;
@@ -32,6 +33,8 @@ public sealed class EditorService : IAsyncDisposable
     private readonly string _key = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
     private readonly WebContent _web;
     private readonly FileStore _files;
+    private readonly Connections _connections;
+    private readonly EditorSettings _settings;
     private readonly IEditorHost _host;
     private readonly string _version;
     private readonly FileWatch _watch;
@@ -44,10 +47,12 @@ public sealed class EditorService : IAsyncDisposable
     private WebApplication? _app;
     private string _theme = "system";
 
-    public EditorService(WebContent web, FileStore files, IEditorHost host, string version, TimeSpan? watchEvery = null)
+    public EditorService(WebContent web, FileStore files, Connections connections, EditorSettings settings, IEditorHost host, string version, TimeSpan? watchEvery = null)
     {
-        (_web, _files, _host, _version) = (web, files, host, version);
+        (_web, _files, _connections, _settings, _host, _version) = (web, files, connections, settings, host, version);
         _watch = new FileWatch(files, file => Tell("changed", new { file }), watchEvery ?? TimeSpan.FromSeconds(3));
+        connections.Changed += TellPlaces;
+        settings.Taken += TellSettings;
     }
 
     public int Port { get; private set; }
@@ -121,6 +126,8 @@ public sealed class EditorService : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        _connections.Changed -= TellPlaces;
+        _settings.Taken -= TellSettings;
         await _ending.CancelAsync();
         await _watch.DisposeAsync();
         if (_app is not null) await _app.DisposeAsync();
@@ -163,7 +170,10 @@ public sealed class EditorService : IAsyncDisposable
                 HostProblem.Away => StatusCodes.Status503ServiceUnavailable,
                 HostProblem.Denied => StatusCodes.Status403Forbidden,
                 HostProblem.Changed => StatusCodes.Status409Conflict,
-                HostProblem.Unreadable => StatusCodes.Status422UnprocessableEntity,
+                HostProblem.Unreadable or HostProblem.Address => StatusCodes.Status422UnprocessableEntity,
+                HostProblem.SignIn => StatusCodes.Status401Unauthorized,
+                HostProblem.Full => StatusCodes.Status507InsufficientStorage,
+                HostProblem.Mail => StatusCodes.Status502BadGateway,
                 _ => StatusCodes.Status500InternalServerError
             };
             await http.Response.WriteAsJsonAsync(problem.File is { } file ? (object)new { error = problem.Code, file } : new { error = problem.Code }, Json);
@@ -179,7 +189,7 @@ public sealed class EditorService : IAsyncDisposable
         if (request.Path == EnterPath) return Same(request.Query["key"].ToString(), _key);
         if (request.Headers["Sec-Fetch-Site"].ToString() is "cross-site" or "same-site" || !Same(request.Cookies[Cookie] ?? "", _key)) return false;
         // A form or a picture of another site cannot carry this header; an EventSource has none at all.
-        if (request.Path.StartsWithSegments("/host") && request.Path != EventPath && request.Headers[Header] != "1") return false;
+        if (request.Path.StartsWithSegments("/host") && request.Path != EventPath && request.Headers[Header] != "1" && !IsPictureOfPlace(request)) return false;
         return HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method) || request.Headers.Origin == Origin;
     }
 
@@ -215,7 +225,12 @@ public sealed class EditorService : IAsyncDisposable
     {
         var line = (name, JsonSerializer.Serialize(data, Json));
         lock (_gate)
-            if (_line is null || !_line.Writer.TryWrite(line)) _waiting.Add(line);
+        {
+            if (_line is not null && _line.Writer.TryWrite(line)) return;
+            // Of these only the last one says something.
+            if (name is "places" or "settings" or "browse") _waiting.RemoveAll(item => item.Name == name);
+            _waiting.Add(line);
+        }
     }
 
     private (string, string) ThemeEvent() => ("theme", JsonSerializer.Serialize(new { theme = _theme }, Json));
@@ -253,7 +268,7 @@ public sealed class EditorService : IAsyncDisposable
                 if (_line == line) _line = null;
                 // What has not gone out yet belongs to the next page.
                 while (line.Reader.TryRead(out var left))
-                    if (left.Name is "open" or "new" or "paste") _waiting.Add(left);
+                    if (left.Name is "open" or "new" or "paste" or "browse") _waiting.Add(left);
             }
         }
     }
@@ -268,11 +283,12 @@ public sealed class EditorService : IAsyncDisposable
 
     private static async Task<T> BodyAsync<T>(HttpContext http) => await http.Request.ReadFromJsonAsync<T>(Json, http.RequestAborted) ?? throw new JsonException();
 
-    private static async Task<byte[]> BytesAsync(HttpContext http)
+    private static async Task<byte[]> BytesAsync(HttpContext http, int limit = int.MaxValue)
     {
-        using var content = new MemoryStream();
+        if (http.Request.ContentLength > limit) throw new HostProblem(HostProblem.Unreadable);
+        using var content = new MemoryStream((int)(http.Request.ContentLength ?? 0));
         await http.Request.Body.CopyToAsync(content, http.RequestAborted);
-        return content.ToArray();
+        return content.Length > limit ? throw new HostProblem(HostProblem.Unreadable) : content.Length == content.Capacity ? content.GetBuffer() : content.ToArray();
     }
 
     private static async Task<byte[]> PngAsync(HttpContext http)
@@ -305,6 +321,9 @@ public sealed class EditorService : IAsyncDisposable
         });
         MapFiles(app);
         MapPictures(app);
+        MapPlaces(app);
+        MapLinks(app);
+        MapSettings(app);
         app.MapGet(EventPath, (Delegate)SendEventsAsync);
         app.MapPost("/host/state", async (HttpContext http) =>
         {
@@ -346,7 +365,7 @@ public sealed class EditorService : IAsyncDisposable
             await _files.ReadAsync(id, file =>
             {
                 http.Response.ContentType = ContentTypes.TryGetContentType(file.Name, out var type) ? type : "application/octet-stream";
-                http.Response.ContentLength = file.Size;
+                if (file.Size >= 0) http.Response.ContentLength = file.Size;
                 http.Response.Headers.CacheControl = "no-store";
                 http.Response.Headers[StampHeader] = file.Stamp;
                 http.Response.Headers["X-Name"] = Uri.EscapeDataString(file.Name);
@@ -364,7 +383,7 @@ public sealed class EditorService : IAsyncDisposable
         {
             var png = await PngAsync(http);
             if (png.Length > PreviewLimit) throw new HostProblem(HostProblem.Unreadable);
-            _files.SavePreview(id, png);
+            await _files.SavePreviewAsync(id, png, http.RequestAborted);
             return Results.NoContent();
         });
     }

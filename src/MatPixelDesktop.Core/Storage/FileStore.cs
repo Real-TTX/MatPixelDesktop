@@ -3,14 +3,16 @@ using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using MatPixelDesktop.Core.Infrastructure;
 using MatPixelDesktop.Core.Models;
+using MatPixelDesktop.Core.Places;
 
 namespace MatPixelDesktop.Core.Storage;
 
 /// <summary>
 /// The files the page works with. It only ever sees a name (<see cref="PictureFile.Id"/>) for a path, and that name stays. Every file carries a stamp, so nothing that somebody else has
 /// written in the meantime (another program, another computer at the same NAS) is overwritten without a question. What goes wrong is a <see cref="HostProblem"/>.
+/// The files of the connections are in FileStore.Places.cs: the page works with them in the same way.
 /// </summary>
-public sealed class FileStore(string indexFile, string previewFolder, TimeProvider time)
+public sealed partial class FileStore(string indexFile, string previewFolder, TimeProvider time, Connections connections)
 {
     private const int Kept = 1000, Attempts = 6;
     private const string Unfinished = ".matpixel-new";
@@ -34,12 +36,14 @@ public sealed class FileStore(string indexFile, string previewFolder, TimeProvid
     {
         var full = Normal(path);
         if (_index.Read().Files.FirstOrDefault(IsSame) is { } known) return known.Id;
-        var id = "k" + RandomNumberGenerator.GetString("abcdefghijklmnopqrstuvwxyz234567", 15);
+        var id = NewId();
         var index = _index.Update(index => index.Files.Any(IsSame) ? index : index with { Files = Shorten([.. index.Files, new KnownFile(id, full) { Seen = time.GetUtcNow() }]) });
         return index.Files.First(IsSame).Id;
 
-        bool IsSame(KnownFile file) => file.Path.Equals(full, PathComparison);
+        bool IsSame(KnownFile file) => file.Place is null && file.Path.Equals(full, PathComparison);
     }
+
+    private static string NewId() => "k" + RandomNumberGenerator.GetString("abcdefghijklmnopqrstuvwxyz234567", 15);
 
     public string PathOf(string id) => Find(id).Path;
 
@@ -65,7 +69,7 @@ public sealed class FileStore(string indexFile, string previewFolder, TimeProvid
     // ---------------------------------------------------------------------------------------- looking
 
     /// <summary>The file as it is on the disk now.</summary>
-    public Task<PictureFile> DescribeAsync(string id, CancellationToken cancellation = default) => LockedAsync(id, known => Describe(Look(known)), cancellation);
+    public Task<PictureFile> DescribeAsync(string id, CancellationToken cancellation = default) => Find(id).Place is not null ? DescribeThereAsync(id, cancellation) : LockedAsync(id, known => Describe(Look(known)), cancellation);
 
     /// <summary>As <see cref="DescribeAsync"/>, for a file that need not be there: then its stamp is empty.</summary>
     public async Task<PictureFile> DescribeNewAsync(string path, CancellationToken cancellation = default)
@@ -75,7 +79,7 @@ public sealed class FileStore(string indexFile, string previewFolder, TimeProvid
         catch (HostProblem problem) when (problem.Code == HostProblem.Gone) { return Describe(Find(id) with { Stamp = "", Size = 0 }); }
     }
 
-    private static PictureFile Describe(KnownFile file) => new(file.Id, Path.GetFileName(file.Path), FolderName(file.Path), file.Stamp, file.Size);
+    private PictureFile Describe(KnownFile file) => file.Place is { } place ? DescribeThere(file, place) : new(file.Id, file.Name, FolderName(file.Path), file.Stamp, file.Size);
 
     /// <summary>"Bilder", and on a NAS "Bilder auf server".</summary>
     internal static string FolderName(string path)
@@ -125,6 +129,11 @@ public sealed class FileStore(string indexFile, string previewFolder, TimeProvid
     /// <param name="isUsed">False when somebody only looks at it: then it does not go to the top of the start page.</param>
     public async Task ReadAsync(string id, Func<PictureFile, Stream> begin, CancellationToken cancellation, bool isUsed = true)
     {
+        if (Find(id).Place is not null)
+        {
+            await ReadThereAsync(id, begin, isUsed, cancellation);
+            return;
+        }
         var known = await LockedAsync(id, Look, cancellation);
         FileStream source;
         try { source = await Task.Run(() => OpenShared(known.Path), cancellation).WaitAsync(Patience, cancellation); }
@@ -149,9 +158,10 @@ public sealed class FileStore(string indexFile, string previewFolder, TimeProvid
 
     public async Task<byte[]> ReadAllAsync(string id, CancellationToken cancellation, bool isUsed = true)
     {
-        var content = new MemoryStream();
-        await ReadAsync(id, _ => content, cancellation, isUsed);
-        return content.ToArray();
+        // As large as the file from the beginning: a photo of some hundred megabytes is not there twice.
+        MemoryStream content = null!;
+        await ReadAsync(id, file => content = new MemoryStream((int)Math.Clamp(file.Size, 0, Array.MaxLength)), cancellation, isUsed);
+        return content.Length == content.Capacity ? content.GetBuffer() : content.ToArray();
     }
 
     private static async Task<string> CopyAsync(Stream source, Stream target, string path, CancellationToken cancellation)
@@ -179,7 +189,16 @@ public sealed class FileStore(string indexFile, string previewFolder, TimeProvid
     /// Writes the file into a new one beside it, which then takes its place: whatever happens on the way, there is always one whole file. <paramref name="stamp"/> is the one the page
     /// knows, empty for a file that was not there, "*" to write in every case.
     /// </summary>
-    public async Task<PictureFile> WriteAsync(string id, Stream content, string stamp, CancellationToken cancellation)
+    /// <param name="length">Of the content; null when nobody knows.</param>
+    public async Task<PictureFile> WriteAsync(string id, Stream content, string stamp, CancellationToken cancellation, long? length = null)
+    {
+        var file = Find(id);
+        // The photo of another app stays as it is: it gets a copy (EditedAsync).
+        if (file.Edit is not null) throw new HostProblem(HostProblem.Denied);
+        return file.Place is not null ? await WriteThereAsync(id, content, length, stamp, cancellation) : await WriteHereAsync(id, content, stamp, cancellation);
+    }
+
+    private async Task<PictureFile> WriteHereAsync(string id, Stream content, string stamp, CancellationToken cancellation)
     {
         var gate = _gates.GetOrAdd(id, _ => new SemaphoreSlim(1));
         await gate.WaitAsync(cancellation);

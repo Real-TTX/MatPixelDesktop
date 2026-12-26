@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using MatDesktop;
 using MatPixelDesktop.Core.Business;
 using MatPixelDesktop.Core.Editor;
 using MatPixelDesktop.Core.Infrastructure;
@@ -19,16 +20,19 @@ public sealed class TestApp : IAsyncDisposable
 {
     private bool _isEnded;
 
-    public TestApp(string? root = null)
+    /// <param name="tokens">The keys of the connections, for the next start of the same MatPixel.</param>
+    public TestApp(string? root = null, MatTokenStore? tokens = null)
     {
+        Tokens = tokens ?? MatTokenStore.InMemory();
         Root = root ?? Directory.CreateTempSubdirectory("matpixel-test-").FullName;
         Directory.CreateDirectory(Folder("Bilder"));
-        Core = new MatPixelApp(new AppPaths(Path.Combine(Root, "data")) { IsSeparate = true }, "test", Time);
+        Core = new MatPixelApp(new AppPaths(Path.Combine(Root, "data")) { IsSeparate = true }, "test", Time, tokens: Tokens);
     }
 
     public string Root { get; }
     public Clock Time { get; } = new();
     public MatPixelApp Core { get; }
+    public MatTokenStore Tokens { get; }
     public TestHost Host { get; } = new();
     public string Folder(string name) => Path.Combine(Root, name);
     /// <summary>A file in the folder of the pictures.</summary>
@@ -87,6 +91,7 @@ public sealed class TestHost : IEditorHost
     public Task WriteClipboardAsync(byte[] png) { Clipboard = png; return Task.CompletedTask; }
     public void Report(EditorState state) => State = state;
     public void Show(HostPage page) => Asked.Add($"show {page}");
+    public void Visit(Uri page) => Asked.Add($"visit {page.AbsoluteUri}");
 }
 
 /// <summary>What the page of the editor does, without a browser.</summary>

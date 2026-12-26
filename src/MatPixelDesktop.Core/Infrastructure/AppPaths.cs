@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using System.Text;
+
 namespace MatPixelDesktop.Core.Infrastructure;
 
 /// <summary>
@@ -16,6 +19,9 @@ public sealed class AppPaths(string dataFolder)
 
     /// <summary>True when somebody pointed MatPixel to a folder of its own: it runs beside the installed one.</summary>
     public bool IsSeparate { get; init; }
+
+    /// <summary>The name of the keys of the connections at the system; a folder of its own has keys of its own.</summary>
+    public string KeyName => "info.schmoldt.matpixel.desktop.connections" + (IsSeparate ? "." + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(DataFolder)))[..12].ToLowerInvariant() : "");
 
     public static AppPaths Find()
     {

@@ -23,4 +23,6 @@ internal sealed class EditorHost(MainWindow window) : IEditorHost
     public void Report(EditorState state) => Ui.Post(() => window.OnState(state));
 
     public void Show(HostPage page) => Ui.Post(() => window.OnShow(page));
+
+    public void Visit(Uri page) => Ui.Post(() => Ui.OpenExternal(page.AbsoluteUri));
 }

@@ -23,4 +23,7 @@ public interface IEditorHost
     void Report(EditorState state);
 
     void Show(HostPage page);
+
+    /// <summary>Opens a page of a connection in the browser of the system.</summary>
+    void Visit(Uri page);
 }
