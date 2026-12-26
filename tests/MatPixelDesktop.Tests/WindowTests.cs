@@ -338,6 +338,8 @@ public sealed class WindowTests
     {
         if (Shots is not { } folder) return;
         await Task.Delay(400);
-        window.CaptureRenderedFrame()?.Save(Path.Combine(folder, $"{name}-{language}.png"));
+        // Held until it is written: a bitmap nobody holds may be collected while Skia still reads it.
+        using var frame = window.CaptureRenderedFrame();
+        frame?.Save(Path.Combine(folder, $"{name}-{language}.png"));
     }
 }

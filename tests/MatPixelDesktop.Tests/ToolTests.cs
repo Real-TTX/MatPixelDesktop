@@ -190,6 +190,7 @@ public sealed class ToolTests
             var before = page.Events.Count(item => item.Name == "set");
             window.MouseDown(At(0.2), MouseButton.Left);
             for (var place = 0.25; place < 0.75; place += 0.05) window.MouseMove(At(place));
+            await Until(() => page.Events.Count(item => item.Name == "set") > before);
             await page.PostAsync("/host/native/tool", State(n, "clone", new { size = 80, hardness = 0.5, opacity = 1, aligned = true, all = false }));
             await Task.Delay(100);
             Assert.Equal(before + 1, page.Events.Count(item => item.Name == "set"));
