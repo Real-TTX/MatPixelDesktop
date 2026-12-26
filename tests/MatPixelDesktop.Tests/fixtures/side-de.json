@@ -1,0 +1,90 @@
+{
+"side": {
+  "text": {"colour":"Farbe","layers":"Ebenen","history":"Verlauf","wheel":"Farbton und Sättigung","light":"Helligkeit","hex":"Farbe als Hex-Wert","found":"Aus dem Bild","blend":"Mischmodus","opacity":"Deckkraft","show":"Ebene einblenden","hide":"Ebene ausblenden","mask":"Auf die Maske malen: Schwarz verdeckt, Weiß zeigt","effects":"Effekte","unlock":"Entsperren","fold":"Zuklappen","unfold":"Aufklappen"},
+  "blends": [
+    {"value":"normal","text":"Normal","group":"Einfach"},
+    {"value":"multiply","text":"Multiplizieren","group":"Dunkler"},
+    {"value":"darken","text":"Abdunkeln","group":"Dunkler"},
+    {"value":"colorBurn","text":"Farbig nachbelichten","group":"Dunkler"},
+    {"value":"lighten","text":"Aufhellen","group":"Heller"},
+    {"value":"screen","text":"Negativ multiplizieren","group":"Heller"},
+    {"value":"colorDodge","text":"Farbig abwedeln","group":"Heller"},
+    {"value":"add","text":"Addieren","group":"Heller"},
+    {"value":"overlay","text":"Ineinanderkopieren","group":"Kontrast"},
+    {"value":"softLight","text":"Weiches Licht","group":"Kontrast"},
+    {"value":"hardLight","text":"Hartes Licht","group":"Kontrast"},
+    {"value":"difference","text":"Differenz","group":"Vergleich"},
+    {"value":"exclusion","text":"Ausschluss","group":"Vergleich"},
+    {"value":"hue","text":"Farbton","group":"Farbe"},
+    {"value":"saturation","text":"Sättigung","group":"Farbe"},
+    {"value":"color","text":"Farbe","group":"Farbe"},
+    {"value":"luminosity","text":"Luminanz","group":"Farbe"}
+  ],
+  "through": {"value":"through","text":"Durchreichen"},
+  "swap": {"id":"swap","text":"Farben tauschen","icon":"swap","key":"x","keys":"X"},
+  "layers": [
+    {"id":"addLayer","text":"Neue Ebene","icon":"plus","key":"ctrl+shift+n","keys":"Strg+Umschalt+N"},
+    {"id":"adjust","text":"Anpassung","icon":"contrast","key":null,"keys":null,"items":[{"id":"adjustLight","text":"Helligkeit und Kontrast","icon":"sun","key":null,"keys":null},{"id":"adjustLevels","text":"Tonwerte","icon":"levels","key":null,"keys":null},{"id":"adjustCurves","text":"Kurven","icon":"spline","key":null,"keys":null},{"id":"adjustColour","text":"Farbton und Sättigung","icon":"droplets","key":null,"keys":null},{"id":"adjustMono","text":"Schwarzweiß","icon":"contrast","key":null,"keys":null},{"line":true},{"id":"addFill","text":"Füllebene hinzufügen","icon":"fill","key":null,"keys":null},{"id":"addImage","text":"Bild als Ebene einfügen","icon":"image-plus","key":null,"keys":null}]},
+    {"id":"addMask","text":"Maske hinzufügen","icon":"mask","key":null,"keys":null},
+    {"id":"effects","text":"Effekte","icon":"sparkles","key":null,"keys":null},
+    {"id":"groupLayer","text":"Gruppieren","icon":"folder-plus","key":"ctrl+g","keys":"Strg+G"},
+    {"id":"removeLayer","text":"Ebene löschen","icon":"trash","key":"ctrl+shift+delete","keys":"Strg+Umschalt+Entf"},
+    {"id":"more","text":"Mehr","icon":"more-horizontal","key":null,"keys":null,"items":[]}
+  ],
+  "history": [
+    {"id":"undo","text":"Rückgängig","icon":"undo","key":"ctrl+z","keys":"Strg+Z"},
+    {"id":"redo","text":"Wiederholen","icon":"redo","key":"ctrl+y","keys":"Strg+Y"}
+  ]
+},
+"layers": {
+  "active":"l4","onMask":false,"blend":"screen","opacity":0.6,"group":false,
+  "rows": [
+    {"id":"l0","name":"Helligkeit und Kontrast","depth":0,"icon":"sun","info":"","visible":true,"shown":true,"locked":false,"effects":false,"folded":null,"picture":null,"mask":null},
+    {"id":"l1","name":"Boot","depth":0,"icon":null,"info":"","visible":true,"shown":true,"locked":false,"effects":true,"folded":null,"picture":"p1","mask":null},
+    {"id":"l2","name":"Gruppe","depth":0,"icon":"folder","info":"2 Ebenen","visible":true,"shown":true,"locked":false,"effects":false,"folded":false,"picture":null,"mask":null},
+    {"id":"l3","name":"Himmel","depth":1,"icon":null,"info":"","visible":true,"shown":true,"locked":true,"effects":false,"folded":null,"picture":"p2","mask":null},
+    {"id":"l4","name":"Wolken","depth":1,"icon":null,"info":"Negativ multiplizieren · 60 %","visible":true,"shown":true,"locked":false,"effects":false,"folded":null,"picture":"p3","mask":{"on":true,"picture":"p4"}},
+    {"id":"l5","name":"Meer","depth":0,"icon":null,"info":"","visible":true,"shown":true,"locked":false,"effects":false,"folded":null,"picture":"p5","mask":null}
+  ],
+  "menu": [
+    {"id":"renameLayer","text":"Ebene umbenennen","icon":"edit","key":null,"keys":null},
+    {"id":"duplicateLayer","text":"Ebene duplizieren","icon":"copy-plus","key":"ctrl+shift+d","keys":"Strg+Umschalt+D"},
+    {"id":"mergeLayer","text":"Mit der Ebene darunter vereinen","icon":"merge","key":"ctrl+m","keys":"Strg+M"},
+    {"line":true},
+    {"id":"effects","text":"Effekte","icon":"sparkles","key":null,"keys":null},
+    {"id":"switchMask","text":"Maske verwenden","icon":"eye","key":null,"keys":null},
+    {"id":"invertMask","text":"Maske umkehren","icon":"contrast","key":null,"keys":null},
+    {"id":"removeMask","text":"Maske entfernen","icon":"trash","key":null,"keys":null},
+    {"id":"lockLayer","text":"Sperren","icon":"lock","key":null,"keys":null},
+    {"line":true},
+    {"id":"groupLayer","text":"Gruppieren","icon":"folder-plus","key":"ctrl+g","keys":"Strg+G"},
+    {"id":"layerUp","text":"Nach oben","icon":"arrow-up","key":null,"keys":null},
+    {"id":"layerDown","text":"Nach unten","icon":"arrow-down","key":null,"keys":null},
+    {"line":true},
+    {"id":"removeLayer","text":"Ebene löschen","icon":"trash","key":"ctrl+shift+delete","keys":"Strg+Umschalt+Entf"}
+  ]
+},
+"history": {
+  "index": 15,
+  "steps": [
+    {"text":"Neues Bild","icon":"file-new"},
+    {"text":"Ebene umbenannt","icon":"layers"},
+    {"text":"Neue Ebene","icon":"plus"},
+    {"text":"Ebene umbenannt","icon":"layers"},
+    {"text":"Neue Ebene","icon":"plus"},
+    {"text":"Ebene umbenannt","icon":"layers"},
+    {"text":"Neue Ebene","icon":"plus"},
+    {"text":"Ebene umbenannt","icon":"layers"},
+    {"text":"Deckkraft","icon":"droplet"},
+    {"text":"Mischmodus","icon":"blend"},
+    {"text":"Maske hinzufügen","icon":"mask"},
+    {"text":"Gruppieren","icon":"folder-plus"},
+    {"text":"Ebene verschoben","icon":"layers"},
+    {"text":"Effekte","icon":"sparkles"},
+    {"text":"Sperren","icon":"lock"},
+    {"text":"Helligkeit und Kontrast","icon":"sun"},
+    {"text":"Ebene ausgeblendet","icon":"eye-off"}
+  ]
+},
+"palette": {"colours":["#1f6fa0"]}
+}

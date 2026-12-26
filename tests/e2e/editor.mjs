@@ -64,6 +64,28 @@ try {
   check((await page.evaluate(() => [matpixel.tool, matpixel.tools.eraser.size].join())) === 'eraser,321', 'both are in the page');
   program.say('run zoomIn');
   await tool((now) => /^\d+ %$/.test(now.Zoom) && now.Zoom !== '100 %', 'the zoom');
+  // ---- colour, layers and history ---------------------------------------------------------------------------------------------------
+  const last = (word) => { const now = program.lines.filter((line) => line.startsWith(word + ' ')).at(-1); return now && JSON.parse(now.slice(word.length + 1)); };
+  const layers = (isSo, what) => program.has(() => { const now = last('LAYERS'); return now && isSo(now); }).then((is) => check(is, what));
+  const side = JSON.parse(await program.line('SIDE'));
+  check(side.IsWhole !== false && side.Blends.length === 17 && side.Layers.length === 7, 'the column comes with its words and buttons');
+  check((await page.locator('#mp-editor.is-sideless').count()) === 1, 'and the page has none of its own');
+  program.say('paint fore #12ab34');
+  await tool((now) => now.Colours[0].Colour === '#12ab34', 'a colour');
+  program.say('run addLayer');
+  await layers((now) => now.Rows.length === 2 && now.Active === now.Rows[0].Id, 'a new layer, the topmost first');
+  const [upper, lower] = last('LAYERS').Rows.map((row) => row.Id);
+  program.say(`mix ${upper} opacity 0.4`);
+  await layers((now) => now.Opacity === 0.4 && now.Rows[0].Info.includes('40'), 'its opacity');
+  program.say(`move ${upper} ${lower} below`);
+  await layers((now) => now.Rows[1].Id === upper, 'one below the other');
+  program.say(`layer ${lower} activate`);
+  await layers((now) => now.Active === lower, 'the active one');
+  program.say('small ' + last('LAYERS').Rows[0].Picture);
+  check(Number((await program.line('LAYER')).split(' ')[1]) > 50, 'and what is on it');
+  program.say('step 0');
+  await layers((now) => now.Rows.length === 1, 'back to the first step');
+  check(last('HISTORY').Index === 0 && last('HISTORY').Steps.length === 4, 'which the history shows');
   program.say('shut ' + heads().at(-1).Active);
   await page.locator('dialog[open] .mat-btn--danger').click();
   await head((now) => now.Pictures.length === 0, 'closed');

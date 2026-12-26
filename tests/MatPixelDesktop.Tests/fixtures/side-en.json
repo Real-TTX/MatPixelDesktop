@@ -1,0 +1,90 @@
+{
+"side": {
+  "text": {"colour":"Colour","layers":"Layers","history":"History","wheel":"Hue and saturation","light":"Brightness","hex":"Colour as hex","found":"From the picture","blend":"Blend mode","opacity":"Opacity","show":"Show layer","hide":"Hide layer","mask":"Paint on the mask: black hides, white shows","effects":"Effects","unlock":"Unlock","fold":"Collapse","unfold":"Expand"},
+  "blends": [
+    {"value":"normal","text":"Normal","group":"Plain"},
+    {"value":"multiply","text":"Multiply","group":"Darker"},
+    {"value":"darken","text":"Darken","group":"Darker"},
+    {"value":"colorBurn","text":"Colour burn","group":"Darker"},
+    {"value":"lighten","text":"Lighten","group":"Lighter"},
+    {"value":"screen","text":"Screen","group":"Lighter"},
+    {"value":"colorDodge","text":"Colour dodge","group":"Lighter"},
+    {"value":"add","text":"Add","group":"Lighter"},
+    {"value":"overlay","text":"Overlay","group":"Contrast"},
+    {"value":"softLight","text":"Soft light","group":"Contrast"},
+    {"value":"hardLight","text":"Hard light","group":"Contrast"},
+    {"value":"difference","text":"Difference","group":"Comparison"},
+    {"value":"exclusion","text":"Exclusion","group":"Comparison"},
+    {"value":"hue","text":"Hue","group":"Colour"},
+    {"value":"saturation","text":"Saturation","group":"Colour"},
+    {"value":"color","text":"Colour","group":"Colour"},
+    {"value":"luminosity","text":"Luminosity","group":"Colour"}
+  ],
+  "through": {"value":"through","text":"Pass through"},
+  "swap": {"id":"swap","text":"Swap colours","icon":"swap","key":"x","keys":"X"},
+  "layers": [
+    {"id":"addLayer","text":"New layer","icon":"plus","key":"ctrl+shift+n","keys":"Ctrl+Shift+N"},
+    {"id":"adjust","text":"Adjustment","icon":"contrast","key":null,"keys":null,"items":[{"id":"adjustLight","text":"Brightness and contrast","icon":"sun","key":null,"keys":null},{"id":"adjustLevels","text":"Levels","icon":"levels","key":null,"keys":null},{"id":"adjustCurves","text":"Curves","icon":"spline","key":null,"keys":null},{"id":"adjustColour","text":"Hue and saturation","icon":"droplets","key":null,"keys":null},{"id":"adjustMono","text":"Black and white","icon":"contrast","key":null,"keys":null},{"line":true},{"id":"addFill","text":"Add fill layer","icon":"fill","key":null,"keys":null},{"id":"addImage","text":"Add a picture as a layer","icon":"image-plus","key":null,"keys":null}]},
+    {"id":"addMask","text":"Add mask","icon":"mask","key":null,"keys":null},
+    {"id":"effects","text":"Effects","icon":"sparkles","key":null,"keys":null},
+    {"id":"groupLayer","text":"Group","icon":"folder-plus","key":"ctrl+g","keys":"Ctrl+G"},
+    {"id":"removeLayer","text":"Delete layer","icon":"trash","key":"ctrl+shift+delete","keys":"Ctrl+Shift+Del"},
+    {"id":"more","text":"More","icon":"more-horizontal","key":null,"keys":null,"items":[]}
+  ],
+  "history": [
+    {"id":"undo","text":"Undo","icon":"undo","key":"ctrl+z","keys":"Ctrl+Z"},
+    {"id":"redo","text":"Redo","icon":"redo","key":"ctrl+y","keys":"Ctrl+Y"}
+  ]
+},
+"layers": {
+  "active":"l4","onMask":false,"blend":"screen","opacity":0.6,"group":false,
+  "rows": [
+    {"id":"l0","name":"Brightness and contrast","depth":0,"icon":"sun","info":"","visible":true,"shown":true,"locked":false,"effects":false,"folded":null,"picture":null,"mask":null},
+    {"id":"l1","name":"Boat","depth":0,"icon":null,"info":"","visible":true,"shown":true,"locked":false,"effects":true,"folded":null,"picture":"p1","mask":null},
+    {"id":"l2","name":"Group","depth":0,"icon":"folder","info":"2 layers","visible":true,"shown":true,"locked":false,"effects":false,"folded":false,"picture":null,"mask":null},
+    {"id":"l3","name":"Sky","depth":1,"icon":null,"info":"","visible":true,"shown":true,"locked":true,"effects":false,"folded":null,"picture":"p2","mask":null},
+    {"id":"l4","name":"Clouds","depth":1,"icon":null,"info":"Screen · 60 %","visible":true,"shown":true,"locked":false,"effects":false,"folded":null,"picture":"p3","mask":{"on":true,"picture":"p4"}},
+    {"id":"l5","name":"Sea","depth":0,"icon":null,"info":"","visible":true,"shown":true,"locked":false,"effects":false,"folded":null,"picture":"p5","mask":null}
+  ],
+  "menu": [
+    {"id":"renameLayer","text":"Rename layer","icon":"edit","key":null,"keys":null},
+    {"id":"duplicateLayer","text":"Duplicate layer","icon":"copy-plus","key":"ctrl+shift+d","keys":"Ctrl+Shift+D"},
+    {"id":"mergeLayer","text":"Merge with the layer below","icon":"merge","key":"ctrl+m","keys":"Ctrl+M"},
+    {"line":true},
+    {"id":"effects","text":"Effects","icon":"sparkles","key":null,"keys":null},
+    {"id":"switchMask","text":"Use mask","icon":"eye","key":null,"keys":null},
+    {"id":"invertMask","text":"Invert mask","icon":"contrast","key":null,"keys":null},
+    {"id":"removeMask","text":"Remove mask","icon":"trash","key":null,"keys":null},
+    {"id":"lockLayer","text":"Lock","icon":"lock","key":null,"keys":null},
+    {"line":true},
+    {"id":"groupLayer","text":"Group","icon":"folder-plus","key":"ctrl+g","keys":"Ctrl+G"},
+    {"id":"layerUp","text":"Move up","icon":"arrow-up","key":null,"keys":null},
+    {"id":"layerDown","text":"Move down","icon":"arrow-down","key":null,"keys":null},
+    {"line":true},
+    {"id":"removeLayer","text":"Delete layer","icon":"trash","key":"ctrl+shift+delete","keys":"Ctrl+Shift+Del"}
+  ]
+},
+"history": {
+  "index": 15,
+  "steps": [
+    {"text":"New picture","icon":"file-new"},
+    {"text":"Layer renamed","icon":"layers"},
+    {"text":"New layer","icon":"plus"},
+    {"text":"Layer renamed","icon":"layers"},
+    {"text":"New layer","icon":"plus"},
+    {"text":"Layer renamed","icon":"layers"},
+    {"text":"New layer","icon":"plus"},
+    {"text":"Layer renamed","icon":"layers"},
+    {"text":"Opacity","icon":"droplet"},
+    {"text":"Blend mode","icon":"blend"},
+    {"text":"Add mask","icon":"mask"},
+    {"text":"Group","icon":"folder-plus"},
+    {"text":"Layer moved","icon":"layers"},
+    {"text":"Effects","icon":"sparkles"},
+    {"text":"Lock","icon":"lock"},
+    {"text":"Brightness and contrast","icon":"sun"},
+    {"text":"Layer hidden","icon":"eye-off"}
+  ]
+},
+"palette": {"colours":["#1f6fa0"]}
+}

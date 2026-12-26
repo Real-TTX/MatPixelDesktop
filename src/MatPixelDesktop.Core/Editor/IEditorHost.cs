@@ -38,6 +38,20 @@ public interface IEditorHost
     /// <summary>A small picture of an open one.</summary>
     void Draw(string picture, byte[] png);
 
+    /// <summary>The words and buttons of the right column: once.</summary>
+    void Draw(SideSet side);
+
+    /// <param name="layers">Null without a picture.</param>
+    void DrawLayers(LayerState? layers);
+
+    void Draw(HistoryState history);
+
+    void Draw(Palette palette);
+
+    /// <summary>A small picture of a layer or a mask.</summary>
+    /// <param name="name">As the layers name it.</param>
+    void DrawSmall(string name, byte[] png);
+
     /// <summary>Opens a page of a connection in the browser of the system.</summary>
     void Visit(Uri page);
 }

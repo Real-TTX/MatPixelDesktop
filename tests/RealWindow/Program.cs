@@ -261,9 +261,60 @@ async Task ToolsAsync()
     await Until(async () => await Layers() == 3, "the button takes it back");
     await Hand.ClickAsync(bar.GetVisualDescendants().OfType<Button>().First(one => (one.Content as MatDesktop.MatIcon)?.Icon == "plus"));
     await Until(async () => await AskAsync("matpixel.engine.view.z") != "1", "and one brings the picture closer");
+    await SideAsync(bar);
 
     static Button Button(Visual part, string tag) => part.GetVisualDescendants().OfType<Button>().Single(one => one.Tag as string == tag);
     static List<T> Find<T>(Visual part) where T : Control => [.. part.GetVisualDescendants().OfType<T>()];
+}
+
+// Colour, layers and history.
+async Task SideAsync(OptionBar bar)
+{
+    var side = window!.GetVisualDescendants().OfType<SideColumn>().Single();
+    if (!side.IsVisible) await Hand.ClickAsync(bar.GetVisualDescendants().OfType<Button>().First(one => (one.Content as MatDesktop.MatIcon)?.Icon == "layers"));
+    await Until(() => side.IsVisible && side.IsEnabled && side.Layers.Items.Count == 3, "the window has the layers of the picture");
+    Check(await AskAsync("document.querySelectorAll('#mp-editor.is-sideless').length") == "1", "and the page no column of its own");
+    await Until(() => Tiles().Count > 0 && Tiles().All(tile => tile.Item!.Picture is not null), "with small pictures of what is on them");
+    var wheel = side.GetVisualDescendants().OfType<ColourWheel>().Single();
+    await Hand.DragAsync(wheel, [.. Enumerable.Range(0, 8).Select(i => new Avalonia.Point(56 + i * 5, 56))]);
+    await Until(async () => await AskAsync("'#' + ['r', 'g', 'b'].map((c) => matpixel.fore[c].toString(16).padStart(2, '0')).join('')") == wheel.Colour.ToHex(), $"the wheel gives a colour ({wheel.Colour.ToHex()})");
+    await Hand.KeyAsync("b");
+    await Until(async () => await Tool() == "brush", "after it the page has the keys");
+
+    // The digits of a colour: the picture hears none of them.
+    var hex = side.GetVisualDescendants().OfType<HexField>().Single();
+    await Hand.ClickAsync(hex);
+    await Until(() => hex.IsFocused, "a click begins to write the digits");
+    await Hand.KeyAsync("a", Hand.With.Main);
+    foreach (var digit in new[] { "e", "4", "0", "0", "2", "a" }) await Hand.KeyAsync(digit);
+    await Hand.KeyAsync("enter");
+    await Until(async () => await AskAsync("[matpixel.fore.r, matpixel.fore.g, matpixel.fore.b, matpixel.tool].join(' ')") == "228 0 42 brush", "they give a colour, too");
+
+    var last = Tiles().OrderBy(tile => tile.TranslatePoint(default, side)!.Value.Y).Last();
+    var id = last.Item!.Row.Id;
+    await Hand.ClickAsync(last.NameText);
+    await Until(async () => await AskAsync("matpixel.doc.active") == id, "a click chooses a layer");
+    await Hand.KeyAsync("e");
+    await Until(async () => await Tool() == "eraser", "and the page has the keys");
+    var from = last.TranslatePoint(new Avalonia.Point(40, 24), side.Layers)!.Value;
+    await Hand.DragAsync(side.Layers, [.. Enumerable.Range(0, 11).Select(i => new Avalonia.Point(from.X, from.Y + (4 - from.Y) * i / 10))]);
+    await Until(async () => await AskAsync("matpixel.doc.layers.at(-1).id") == id, "one drags it to the top");
+    await Until(() => side.Layers.Items[0].Row.Id == id, "and there it stands");
+    Picture("2-side");
+    await Hand.KeyAsync("z", Hand.With.Main);
+    await Until(() => side.Layers.Items[^1].Row.Id == id, "undo by a key takes it back");
+
+    var tabs = side.GetVisualDescendants().OfType<TabControl>().Single();
+    await Hand.ClickAsync((Visual)((TabItem)tabs.Items[1]!).Header!);
+    await Until(() => side.GetVisualDescendants().OfType<HistoryList>().Any(), "the other tab has the history");
+    await Task.Delay(300);
+    Picture("2-history");
+    await Hand.KeyAsync("b");
+    await Until(async () => await Tool() == "brush", "and the page still has the keys");
+    await Hand.ClickAsync((Visual)((TabItem)tabs.Items[0]!).Header!);
+    await Until(() => Tiles().Count == 3, "back to the layers");
+
+    List<LayerTile> Tiles() => [.. side.GetVisualDescendants().OfType<LayerTile>().Where(tile => tile.IsEffectivelyVisible)];
 }
 
 // What only a window of Windows has: menus that open above the page.

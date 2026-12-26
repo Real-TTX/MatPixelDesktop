@@ -101,6 +101,15 @@ public sealed class TestHost : IEditorHost
     public void Draw(ToolSet tools) => Tools = tools;
     public void Draw(ToolState state) => Tool = state;
     public void Draw(string picture, byte[] png) => Small[picture] = png;
+    public SideSet? Side { get; private set; }
+    public LayerState? Layers { get; private set; }
+    public HistoryState? History { get; private set; }
+    public Palette? Palette { get; private set; }
+    public void Draw(SideSet side) => Side = side;
+    public void DrawLayers(LayerState? layers) => Layers = layers;
+    public void Draw(HistoryState history) => History = history;
+    public void Draw(Palette palette) => Palette = palette;
+    public void DrawSmall(string name, byte[] png) => Small[name] = png;
     public void Visit(Uri page) => Asked.Add($"visit {page.AbsoluteUri}");
 }
 

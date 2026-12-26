@@ -12,6 +12,8 @@ public sealed record AppSettings
     public bool MinimizesToTray { get; init; }
     public bool IsMenuFolded { get; init; }
     public WindowPlace? Window { get; init; }
+    /// <summary>The column with colour and layers beside the picture.</summary>
+    public double SideWidth { get; init; }
     /// <summary>The folders the start page shows, on this computer or on a NAS.</summary>
     public IReadOnlyList<string> Folders { get; init; } = [];
     /// <summary>Where the last file came from or went to: the dialogs begin there.</summary>

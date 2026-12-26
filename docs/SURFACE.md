@@ -1,6 +1,6 @@
 # A native surface around the canvas
 
-Plan of 26 December 2026. Steps 1 and 2 are built, the others wait for the word of the owner.
+Plan of 26 December 2026. Steps 1 to 3 are built, the others wait for the word of the owner.
 
 The program draws the header, the menus, the tools, the options, the right column and the dialogs itself. The canvas stays the page in the browser of the system: an experiment (branch `probe/native-canvas`, `probe/README.md`)
 showed the same pixels and hardly any gain from a native one. The editor in a browser keeps its own surface.
@@ -85,6 +85,14 @@ The window appears at once; the page needs 1.7 to 4.7 seconds, until then its pl
 - **The shapes of an icon are one path here:** a part that begins with a small `m` needs its own beginning (`Sprites.Alone`), or it is drawn beside the icon.
 - All options fit at 1360 px in both languages (a test measures it); in a narrower window they fade out at the edge and the wheel brings them.
 
+## Learned in step 3
+
+- **Layers and history come before the state that answers an order.** While an order is open `EditorTools` keeps them and shows them with the answer: a row that has just been clicked never jumps back.
+- **Hundreds of layers cost nothing here:** only the rows one sees exist (a test with 500), and only they ask for their small picture, by a name that never changes its content.
+- **A row stays the same object while its layer lives** (`LayerItem`), so nothing under the pointer is ever replaced, and dragging goes on while the page sends something new.
+- **A menu or list that closes gives the keys to the field that had them last.** Such a field gives them away again (`ChoiceBox.IsListOpen`).
+- **Nothing lies above the browser:** below 1100 px the column is closed; a button in the row of the options or a click on a colour opens it beside the picture.
+
 ## Not known yet
 
-- A real pen on both systems (step 6), hundreds of layers (step 3).
+- A real pen on both systems (step 6).

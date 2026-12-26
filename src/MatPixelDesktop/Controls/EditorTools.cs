@@ -4,12 +4,15 @@ using MatPixelDesktop.Core.Models;
 
 namespace MatPixelDesktop.Controls;
 
-/// <summary>The tools of the editor in the window: the column at the left and the row with their options. What they show comes from the editor (docs/HOST.md of MatPixel), what somebody does goes back as an order with a number.</summary>
+/// <summary>What stands around the picture in the window: the tools at the left, the row with their options, colour and layers at the right. What they show comes from the editor (docs/HOST.md of MatPixel), what somebody does
+/// goes back as an order with a number (<see cref="ToolOrders"/>).</summary>
 internal sealed class EditorTools : IOptionOrders
 {
     private readonly ToolOrders _orders;
     private ToolState? _state;
-    private bool _isEditing, _hasPicture, _isAsked;
+    private (bool IsNew, LayerState? State) _layers;
+    private HistoryState? _history;
+    private bool _isEditing, _hasPicture, _isAsked, _isNarrow, _isSideOpen;
 
     /// <param name="orders">On the way to the page.</param>
     /// <param name="run">A command of the editor.</param>
@@ -21,13 +24,33 @@ internal sealed class EditorTools : IOptionOrders
             // At once, not when the page has answered.
             Column!.ShowActive(tool);
             _orders.Choose(tool);
-        }, _orders.ShowColour);
+        }, id =>
+        {
+            _orders.ShowColour(id);
+            // Whoever wants another colour wants the wheel.
+            if (!_isNarrow || _isSideOpen) return;
+            _isSideOpen = true;
+            Arrange();
+        });
         Options = new OptionBar(this, run);
+        Side = new SideColumn(orders, run);
+        Options.KeysChanged += () => KeysChanged?.Invoke();
+        Side.KeysChanged += () => KeysChanged?.Invoke();
         Arrange();
     }
 
     public ToolColumn Column { get; }
     public OptionBar Options { get; }
+    public SideColumn Side { get; }
+
+    /// <summary>Somebody writes in a field.</summary>
+    public bool IsTyping => Options.IsTyping || Side.IsTyping;
+
+    /// <summary>The keys belong to a field, a list or a menu of these parts and not to the page.</summary>
+    public bool HasKeys => Options.HasKeys || Side.HasKeys;
+
+    /// <summary>Somebody has begun to type or is done, or a list or menu has closed.</summary>
+    public event Action? KeysChanged;
 
     /// <summary>The window shows the editor and not one of its own pages.</summary>
     public bool IsEditing
@@ -35,6 +58,17 @@ internal sealed class EditorTools : IOptionOrders
         set
         {
             _isEditing = value;
+            Arrange();
+        }
+    }
+
+    /// <summary>There is no room for colour and layers all the time: a button brings them.</summary>
+    public bool IsNarrow
+    {
+        set
+        {
+            if (_isNarrow == value) return;
+            _isNarrow = value;
             Arrange();
         }
     }
@@ -52,7 +86,30 @@ internal sealed class EditorTools : IOptionOrders
         Column.ShowActive(state.Id);
         Column.Show(state.Colours);
         Options.Show(state);
+        Side.Show(state.Colours);
+        ShowSide();
         Arrange();
+    }
+
+    /// <summary>The page says these before the state that answers an order: until then they may be older than what somebody has just done.</summary>
+    public void Show(LayerState? layers)
+    {
+        _layers = (true, layers);
+        ShowSide();
+    }
+
+    public void Show(HistoryState history)
+    {
+        _history = history;
+        ShowSide();
+    }
+
+    private void ShowSide()
+    {
+        if (_orders.IsWaiting) return;
+        if (_layers.IsNew) Side.Show(_layers.State);
+        if (_history is not null) Side.Show(_history);
+        (_layers, _history) = (default, null);
     }
 
     public void Show(HeadMenus menus) => Options.Show(menus);
@@ -61,6 +118,7 @@ internal sealed class EditorTools : IOptionOrders
     {
         (_hasPicture, _isAsked) = (state.Active is not null, state.Typing == "dialog");
         Options.Show(state);
+        Side.Show(state);
         Arrange();
     }
 
@@ -68,7 +126,8 @@ internal sealed class EditorTools : IOptionOrders
     public void Forget()
     {
         _orders.Forget();
-        _state = null;
+        Side.Forget();
+        (_state, _layers, _history) = (null, default, null);
         Arrange();
     }
 
@@ -76,10 +135,16 @@ internal sealed class EditorTools : IOptionOrders
     private void Arrange()
     {
         Column.IsVisible = Options.IsVisible = _isEditing && _state?.Bare != true;
-        Column.IsEnabled = Options.IsEnabled = _state is not null && _hasPicture && !_isAsked;
+        Side.IsVisible = Options.IsVisible && (!_isNarrow || _isSideOpen);
+        Options.ShowSide(_isNarrow, _isSideOpen);
+        Column.IsEnabled = Options.IsEnabled = Side.IsEnabled = _state is not null && _hasPicture && !_isAsked;
     }
 
     void IOptionOrders.Set(string tool, string key, object value, bool isMoving) => _orders.Set(tool, key, value, isMoving);
     void IOptionOrders.Press(string tool, string key) => _orders.Press(tool, key);
-    void IOptionOrders.ShowPanel(string id) => _orders.ShowPanel(id);
+    void IOptionOrders.ToggleSide()
+    {
+        _isSideOpen = !_isSideOpen;
+        Arrange();
+    }
 }

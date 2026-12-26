@@ -26,6 +26,8 @@ internal sealed class MainWindow : MatWindow
 
     /// <summary>Narrower than this the editor needs the room of the name.</summary>
     private const double RoomForName = 1180;
+    /// <summary>Narrower than this colour and layers come by a button.</summary>
+    private const double RoomForSide = 1100;
     /// <summary>How long the editor may take to put its pictures away.</summary>
     internal static TimeSpan CloseTime { get; set; } = TimeSpan.FromSeconds(10);
     /// <summary>After so long the editor has brought back what it can.</summary>
@@ -83,15 +85,17 @@ internal sealed class MainWindow : MatWindow
         _head.Done += GiveKeysBack;
         _menuBar = new MenuBar(this, () => IsEditing, id => core.Editor.Run(id));
         _tools = new EditorTools(new ToolOrders((name, data) => core.Editor.Order(name, data)), id => core.Editor.Run(id));
-        _tools.Options.KeysChanged += () =>
+        _tools.Side.Width = SideColumn.Fit(saved.SideWidth);
+        _tools.Side.WidthChosen += width => core.Settings.Update(settings => settings with { SideWidth = width });
+        _tools.KeysChanged += () =>
         {
-            _menuBar.IsTyping = _tools.Options.IsTyping;
+            _menuBar.IsTyping = _tools.IsTyping;
             GiveKeysBack();
         };
         // Above the title bar and not in it: its empty parts still move the window.
         var top = new Panel { Children = { _bar, _head } };
         // A click there takes the keys from the page.
-        foreach (var part in new Control[] { top, _tools.Options, _tools.Column })
+        foreach (var part in new Control[] { top, _tools.Options, _tools.Column, _tools.Side })
         {
             part.PointerPressed += (_, _) => GiveKeysBack();
             part.AddHandler(PointerReleasedEvent, (_, _) => GiveKeysBack(), RoutingStrategies.Bubble, handledEventsToo: true);
@@ -110,7 +114,8 @@ internal sealed class MainWindow : MatWindow
         var content = new Panel { Children = { _pageHost, _editor } }.Use(BackgroundProperty, "Mat.Surface");
         Grid.SetColumn(_tools.Column, 1);
         Grid.SetColumn(content, 2);
-        var body = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*"), Children = { _nav, _tools.Column, content } };
+        Grid.SetColumn(_tools.Side, 3);
+        var body = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto"), Children = { _nav, _tools.Column, content, _tools.Side } };
         Grid.SetRow(_tools.Options, 1);
         Grid.SetRow(body, 2);
         Content = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*"), Children = { top, _tools.Options, body } };
@@ -341,6 +346,16 @@ internal sealed class MainWindow : MatWindow
 
     public void OnSmall(string picture, byte[] png) => _head.Show(picture, png);
 
+    public void OnSide(SideSet side) => _tools.Side.Show(side);
+
+    public void OnSide(LayerState? layers) => _tools.Show(layers);
+
+    public void OnSide(HistoryState history) => _tools.Show(history);
+
+    public void OnSide(Palette palette) => _tools.Side.Show(palette);
+
+    public void OnSideSmall(string name, byte[] png) => _tools.Side.Show(name, png);
+
     private void ForgetHead(bool isComing)
     {
         _head.Forget(isComing);
@@ -443,7 +458,7 @@ internal sealed class MainWindow : MatWindow
     /// <summary>While somebody edits the keys belong to the page, unless a menu is open or somebody writes in a field of the window.</summary>
     private void GiveKeysBack() => Dispatcher.UIThread.Post(() =>
     {
-        if (IsEditing && !_isClosed && IsActive && !_head.IsOpen && !_tools.Options.HasKeys) _editor.TakeFocus();
+        if (IsEditing && !_isClosed && IsActive && !_head.IsOpen && !_tools.HasKeys) _editor.TakeFocus();
     }, DispatcherPriority.Background);
 
     private bool OpenMenu(char? letter)
@@ -462,7 +477,7 @@ internal sealed class MainWindow : MatWindow
     {
         base.OnKeyDown(e);
         // In a field of the window they mean the text.
-        if (IsEditing && _tools.Options.HasKeys) return;
+        if (IsEditing && _tools.HasKeys) return;
         // While somebody edits the page has the keys, except for a moment after a click on the title bar.
         if (IsEditing && !e.Handled && _head is { IsReady: true, Menus: { } menus } && EditorKeys.CommandOf(e, menus.Keys) is { } command)
         {
@@ -490,6 +505,7 @@ internal sealed class MainWindow : MatWindow
         base.OnSizeChanged(e);
         _nav.ApplyWindowWidth(e.NewSize.Width);
         ArrangeBrand();
+        _tools.IsNarrow = e.NewSize.Width < RoomForSide;
     }
 
     /// <summary>Ends MatPixel, also when closing the window would only hide it.</summary>

@@ -51,7 +51,7 @@ internal sealed class MenuBar
         foreach (var menu in menus.Menus)
         {
             var items = new NativeMenu();
-            foreach (var item in EditorHead.Tidy([.. menu.Items.Where(item => !OfProgram.Contains(item.Id))]))
+            foreach (var item in HeadEntry.Tidy([.. menu.Items.Where(item => !OfProgram.Contains(item.Id))]))
             {
                 if (item.Line) items.Add(new NativeMenuItemSeparator());
                 else items.Add(Make(item));

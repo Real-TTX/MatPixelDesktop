@@ -16,7 +16,8 @@ internal interface IOptionOrders
 {
     void Set(string tool, string key, object value, bool isMoving = false);
     void Press(string tool, string key);
-    void ShowPanel(string id);
+    /// <summary>Colour and layers, where there is no room for them all the time.</summary>
+    void ToggleSide();
 }
 
 /// <summary>The row below the head: the options of the tool, and at the right undo, redo and the zoom. A tool is a list of options the editor describes; every kind of them has one function here.</summary>
@@ -34,17 +35,16 @@ internal sealed class OptionBar : Border
     private readonly Action<string> _run;
     private readonly MatIcon _icon = new() { Size = 16 };
     private readonly TextBlock _name = Ui.Text("", wraps: false);
-    private readonly StackPanel _list = new() { Orientation = Orientation.Horizontal, Spacing = 18 }, _panels = new() { Orientation = Orientation.Horizontal, Spacing = 2 };
+    private readonly StackPanel _list = new() { Orientation = Orientation.Horizontal, Spacing = 18 }, _panels = new() { Orientation = Orientation.Horizontal, Spacing = 2, IsVisible = false };
     private readonly ScrollViewer _scroll;
     private readonly Border _tool;
     private readonly StackPanel _end;
     private readonly Dictionary<string, Button> _commands = [];
     private readonly Dictionary<string, List<Part>> _built = [];
     private IReadOnlyList<EditorTool> _tools = [];
-    private IReadOnlyList<ToolPanel> _shownPanels = [];
+    private readonly ToggleButton _side;
     private ToolState? _state;
     private string? _shown;
-    private bool _isShowing;
     private double _slider = 80;
 
     /// <param name="run">A command of the editor.</param>
@@ -65,6 +65,8 @@ internal sealed class OptionBar : Border
         };
         _scroll.ScrollChanged += (_, _) => ShowMore();
         _end = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Margin = new Thickness(10, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, Children = { _panels } };
+        _side = IconToggle("layers", T("Farbe und Ebenen", "Colour and layers"), _orders.ToggleSide);
+        _panels.Children.AddRange([_side, Line()]);
         foreach (var id in Commands)
         {
             if (id == "zoomOut") _end.Children.Add(Line());
@@ -121,7 +123,6 @@ internal sealed class OptionBar : Border
     {
         _state = state;
         _commands["actual"].Content = state.Zoom;
-        ShowPanels(state.Panels);
         if (_tools.FirstOrDefault(tool => tool.Id == state.Id) is not { } tool) return;
         if (!_built.TryGetValue(tool.Id, out var parts)) _built[tool.Id] = parts = [.. tool.Options.Where(option => option.IsWhole).Select(option => Make(tool.Id, option)).OfType<Part>()];
         if (_shown != tool.Id)
@@ -132,28 +133,15 @@ internal sealed class OptionBar : Border
             _list.Children.AddRange(parts.Select(part => part.Node));
             _scroll.Offset = default;
         }
-        _isShowing = true;
         foreach (var part in parts)
         {
             part.Node.IsVisible = !state.Hidden.Contains(part.Option.Key);
             part.Show(state.Values.TryGetValue(part.Option.Key, out var value) ? value : null, state.On.Contains(part.Option.Key));
         }
-        _isShowing = false;
     }
 
-    private void ShowPanels(IReadOnlyList<ToolPanel> panels)
-    {
-        if (panels.SequenceEqual(_shownPanels)) return;
-        _shownPanels = panels;
-        _panels.Children.Clear();
-        foreach (var panel in panels)
-        {
-            var button = IconToggle(panel.Icon, panel.Text, () => _orders.ShowPanel(panel.Id));
-            button.IsChecked = panel.On;
-            _panels.Children.Add(button);
-        }
-        if (panels.Count > 0) _panels.Children.Add(Line());
-    }
+    /// <param name="isNarrow">The button is there only then.</param>
+    public void ShowSide(bool isNarrow, bool isOpen) => (_panels.IsVisible, _side.IsChecked) = (isNarrow, isOpen);
 
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
@@ -240,27 +228,11 @@ internal sealed class OptionBar : Border
 
     private Part List(string tool, ToolOption option)
     {
-        var box = new ComboBox { MinWidth = option.Kind == "font" ? 170 : 124, MaxDropDownHeight = 420, Focusable = false, VerticalAlignment = VerticalAlignment.Center }.Themed("MatRibbon.ComboBox").Named(option.Label);
-        (box.Height, box.IsTextSearchEnabled) = (28, true);
-        ToolTip.SetTip(box, option.Label);
-        string? group = null;
-        foreach (var choice in option.Options!)
-        {
-            if (choice.Group is not null && choice.Group != group) box.Items.Add(Heading(group = choice.Group));
-            box.Items.Add(new ComboBoxItem { Content = choice.Text, Tag = choice.Value, MinHeight = 30, Padding = new Thickness(11, 4) });
-        }
-        box.SelectionChanged += (_, _) =>
-        {
-            if (!_isShowing && box.SelectedItem is ComboBoxItem { Tag: string value }) _orders.Set(tool, option.Key, value);
-        };
+        var box = new ChoiceBox(option.Label) { MinWidth = option.Kind == "font" ? 170 : 124 };
+        box.Fill(option.Options!);
+        box.Chosen += value => _orders.Set(tool, option.Key, value);
         box.DropDownClosed += (_, _) => KeysChanged?.Invoke();
-        return new Part(option, box, (now, _) =>
-        {
-            var value = TextOf(now);
-            // The font of somebody else's text is perhaps not here: then only its name.
-            box.PlaceholderText = value;
-            box.SelectedItem = box.Items.OfType<ComboBoxItem>().FirstOrDefault(item => item.Tag as string == value);
-        });
+        return new Part(option, box, (now, _) => box.Show(TextOf(now)));
     }
 
     private Part Toggle(string tool, ToolOption option)
@@ -294,8 +266,6 @@ internal sealed class OptionBar : Border
         button.Click += (_, _) => click();
         return button;
     }
-
-    private static ComboBoxItem Heading(string text) => new ComboBoxItem { Content = text, IsEnabled = false, FontWeight = FontWeight.SemiBold, MinHeight = 28, Padding = new Thickness(11, 6, 11, 2) }.Use(TemplatedControl.FontSizeProperty, "Mat.FontSizeXs");
 
     private static Border Line() => new Border { Width = 1, Height = 20, Margin = new Thickness(6, 0), VerticalAlignment = VerticalAlignment.Center }.Use(BackgroundProperty, "Mat.Border");
 

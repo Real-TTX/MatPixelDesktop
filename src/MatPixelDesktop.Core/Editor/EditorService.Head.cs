@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Http;
 
 namespace MatPixelDesktop.Core.Editor;
 
-/// <summary>What the window draws of the editor: the head with menus, open pictures and saving, and the tools (docs/HOST.md of MatPixel, "Parts the app draws").</summary>
+/// <summary>What the window draws of the editor: the head with menus, open pictures and saving, the tools, and colour, layers and history (docs/HOST.md of MatPixel, "Parts the app draws").</summary>
 public sealed partial class EditorService
 {
     private const int SmallLimit = 256 * 1024;
@@ -28,7 +28,7 @@ public sealed partial class EditorService
         lock (_gate) return _line?.Writer.TryWrite((name, JsonSerializer.Serialize(data, Json))) == true;
     }
 
-    /// <summary>What somebody does with the tools (<see cref="ToolOrders"/>).</summary>
+    /// <summary>What somebody does with the tools and in the right column (<see cref="ToolOrders"/>).</summary>
     public bool Order(string name, object data) => TellNow(name, data);
 
     private void MapHead(WebApplication app)
@@ -61,13 +61,60 @@ public sealed partial class EditorService
             _host.Draw(state);
             return Results.NoContent();
         });
-        app.MapPut("/host/native/pictures/{id}", async (string id, HttpContext http) =>
+        app.MapPost("/host/native/side", async (HttpContext http) =>
         {
-            var png = await PngAsync(http);
-            if (png.Length > SmallLimit) throw new HostProblem(HostProblem.Unreadable);
-            _host.Draw(id, png);
+            var side = await WholeAsync<SideSet>(http);
+            Check(side.Layers.Concat(side.History));
+            if (side.Blends.Contains(null!)) throw new JsonException();
+            _host.Draw(side);
             return Results.NoContent();
         });
+        app.MapPost("/host/native/layers", async (HttpContext http) =>
+        {
+            var layers = await http.Request.ReadFromJsonAsync<LayerState?>(Whole, http.RequestAborted);
+            if (layers is not null)
+            {
+                Check(layers.Menu);
+                if (layers.Rows.Any(row => row is not { Depth: >= 0 }) || !double.IsFinite(layers.Opacity)) throw new JsonException();
+            }
+            _host.DrawLayers(layers);
+            return Results.NoContent();
+        });
+        app.MapPost("/host/native/history", async (HttpContext http) =>
+        {
+            var history = await WholeAsync<HistoryState>(http);
+            if (history.Steps.Contains(null!)) throw new JsonException();
+            _host.Draw(history);
+            return Results.NoContent();
+        });
+        app.MapPost("/host/native/palette", async (HttpContext http) =>
+        {
+            var palette = await WholeAsync<Palette>(http);
+            if (palette.Colours.Contains(null!)) throw new JsonException();
+            _host.Draw(palette);
+            return Results.NoContent();
+        });
+        app.MapPut("/host/native/pictures/{id}", async (string id, HttpContext http) =>
+        {
+            _host.Draw(id, await SmallAsync(http));
+            return Results.NoContent();
+        });
+        app.MapPut("/host/native/small/{name}", async (string name, HttpContext http) =>
+        {
+            _host.DrawSmall(name, await SmallAsync(http));
+            return Results.NoContent();
+        });
+    }
+
+    private static async Task<byte[]> SmallAsync(HttpContext http)
+    {
+        var png = await PngAsync(http);
+        return png.Length <= SmallLimit ? png : throw new HostProblem(HostProblem.Unreadable);
+    }
+
+    private static void Check(IEnumerable<HeadItem> items)
+    {
+        if (items.Any(item => item is null || item.Items?.Contains(null!) == true)) throw new JsonException();
     }
 
     /// <summary>With everything that belongs to it, or not at all.</summary>

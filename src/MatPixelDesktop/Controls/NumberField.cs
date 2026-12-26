@@ -61,7 +61,8 @@ internal sealed class NumberField : TextBox
     protected override void OnGotFocus(GotFocusEventArgs e)
     {
         base.OnGotFocus(e);
-        Typing?.Invoke();
+        if (e.NavigationMethod == NavigationMethod.Unspecified && ChoiceBox.IsListOpen) TopLevel.GetTopLevel(this)?.FocusManager?.ClearFocus();
+        else Typing?.Invoke();
     }
 
     protected override void OnLostFocus(RoutedEventArgs e)

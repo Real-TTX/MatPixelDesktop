@@ -143,7 +143,7 @@ public sealed class ToolTests
             await page.PostAsync("/host/native/tool", State(1, "text", Text(), zoom: "50 %"));
             await Until(() => Find<NumberField>(bar).Count == 2);
             Assert.Equal(["72", Say("1,2", "1.2")], Find<NumberField>(bar).Select(field => field.Text));
-            Assert.Equal([true, false, false, true, false], Find<ToggleButton>(bar).Select(toggle => toggle.IsChecked == true));
+            Assert.Equal([true, false, false, true, false], Find<ToggleButton>(bar).Where(toggle => toggle.IsEffectivelyVisible).Select(toggle => toggle.IsChecked == true));
             await Shot(window, language, "21-tools-text");
 
             // A number counts while somebody types; the keys stay with the field until Enter.
@@ -188,6 +188,8 @@ public sealed class ToolTests
             var slider = Find<ValueSlider>(bar)[0];
             Point At(double place) => slider.TranslatePoint(new Point(7 + place * (slider.Bounds.Width - 14), 15), window)!.Value;
             var before = page.Events.Count(item => item.Name == "set");
+            // The pointer finds what the renderer has drawn, and that may be a moment behind.
+            await Until(() => window.InputHitTest(At(0.2)) == slider);
             window.MouseDown(At(0.2), MouseButton.Left);
             for (var place = 0.25; place < 0.75; place += 0.05) window.MouseMove(At(place));
             await Until(() => page.Events.Count(item => item.Name == "set") > before);
@@ -204,11 +206,11 @@ public sealed class ToolTests
             Press(Command(bar, language, "zoomIn"));
             Assert.Equal("zoomIn", (await page.EventAsync("run")).GetProperty("id").GetString());
 
-            // Options without a use are away, the panels of a narrow page have buttons, and a question of the page comes first.
+            // Options without a use are away, and a question of the page comes first.
             window.UseTheme("dark");
             n = page.Events.Where(item => item.Name == "set").Max(item => item.Data.GetProperty("n").GetInt32());
-            object[] panels = [new { id = "colour", text = Say("Farbe", "Colour"), icon = "palette", on = false }, new { id = "layers", text = Say("Ebenen", "Layers"), icon = "layers", on = true }];
-            await page.PostAsync("/host/native/tool", State(n, "shape", new { form = "star", fill = true, stroke = true, width = 6, radius = 0, points = 5 }, hidden: ["radius"], panels: panels));
+
+            await page.PostAsync("/host/native/tool", State(n, "shape", new { form = "star", fill = true, stroke = true, width = 6, radius = 0, points = 5 }, hidden: ["radius"]));
             await Until(() => Find<NumberField>(bar).Count(field => field.IsEffectivelyVisible) == 2);
             await Shot(window, language, "24-tools-shape-dark");
             window.Width = window.MinWidth;
@@ -220,8 +222,7 @@ public sealed class ToolTests
             await Shot(window, language, "26-tools-low-dark");
             Press(column.GetVisualDescendants().OfType<Button>().Single(button => button.Tag as string == "back"));
             Assert.Equal("back", (await page.EventAsync("colour")).GetProperty("id").GetString());
-            Press(Find<ToggleButton>(bar).Single(button => AutomationProperties.GetName(button) == Say("Ebenen", "Layers")));
-            Assert.Equal("layers", (await page.EventAsync("panel")).GetProperty("id").GetString());
+
             await page.PostAsync("/host/native/head", Head("dialog"));
             await Until(() => !bar.IsEnabled && !column.IsEnabled);
             await page.PostAsync("/host/native/head", Head());

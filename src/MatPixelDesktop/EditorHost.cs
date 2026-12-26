@@ -34,5 +34,15 @@ internal sealed class EditorHost(MainWindow window) : IEditorHost
 
     public void Draw(string picture, byte[] png) => Ui.Post(() => window.OnSmall(picture, png));
 
+    public void Draw(SideSet side) => Ui.Post(() => window.OnSide(side));
+
+    public void DrawLayers(LayerState? layers) => Ui.Post(() => window.OnSide(layers));
+
+    public void Draw(HistoryState history) => Ui.Post(() => window.OnSide(history));
+
+    public void Draw(Palette palette) => Ui.Post(() => window.OnSide(palette));
+
+    public void DrawSmall(string name, byte[] png) => Ui.Post(() => window.OnSideSmall(name, png));
+
     public void Visit(Uri page) => Ui.Post(() => Ui.OpenExternal(page.AbsoluteUri));
 }

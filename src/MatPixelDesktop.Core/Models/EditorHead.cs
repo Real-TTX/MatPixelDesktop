@@ -6,7 +6,8 @@ namespace MatPixelDesktop.Core.Models;
 /// <param name="Icon">A name of MatPixel's sprites.</param>
 /// <param name="Key">"ctrl+z" (⌘ on a Mac); null for an entry without a key.</param>
 /// <param name="Keys">The same as it is written on this keyboard.</param>
-public sealed record HeadItem(string Id = "", string Text = "", string Icon = "", string? Key = null, string? Keys = null, bool Line = false)
+/// <param name="Items">A button that opens a menu has these.</param>
+public sealed record HeadItem(string Id = "", string Text = "", string Icon = "", string? Key = null, string? Keys = null, bool Line = false, IReadOnlyList<HeadItem>? Items = null)
 {
     /// <summary>"Rückgängig (Strg+Z)", for a button without words.</summary>
     public string Hint => Keys is null ? Text : $"{Text} ({Keys})";

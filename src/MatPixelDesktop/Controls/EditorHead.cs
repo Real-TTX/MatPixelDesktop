@@ -23,7 +23,7 @@ internal sealed class EditorHead : Grid
     private readonly Action<string> _run;
     private readonly Action<string, bool> _choose;
     private readonly Menu _menu = new() { Focusable = false, VerticalAlignment = VerticalAlignment.Center };
-    private readonly List<(HeadItem Item, MenuItem Entry, MatIcon Icon, TextBlock Keys)> _entries = [];
+    private readonly List<HeadEntry> _entries = [];
     private readonly StackPanel _strip = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
     private readonly ScrollViewer _pictures;
     private readonly Button _add, _save, _main;
@@ -160,12 +160,7 @@ internal sealed class EditorHead : Grid
     private void ShowEntries()
     {
         if (_state is not { } state) return;
-        foreach (var (item, entry, icon, keys) in _entries)
-        {
-            entry.IsEnabled = !state.Off.Contains(item.Id);
-            icon.Opacity = keys.Opacity = entry.IsEnabled ? 1 : 0.4;
-            if (state.Marks.Contains(item.Id)) icon.Icon = state.On.Contains(item.Id) ? "check" : item.Icon;
-        }
+        foreach (var entry in _entries) entry.Show(state);
     }
 
     private void ShowPictures()
@@ -215,42 +210,12 @@ internal sealed class EditorHead : Grid
         // The first letter nobody has yet opens it, with Alt.
         var at = Enumerable.Range(0, menu.Text.Length).FirstOrDefault(i => char.IsAsciiLetter(menu.Text[i]) && letters.Add(char.ToUpperInvariant(menu.Text[i])), -1);
         var top = new MenuItem { Header = at < 0 ? menu.Text : menu.Text.Insert(at, "_"), Tag = at < 0 ? null : char.ToUpperInvariant(menu.Text[at]), Padding = Room, CornerRadius = new CornerRadius(7), FocusAdorner = null }.Named(menu.Text);
-        foreach (var item in Tidy(menu.Items))
+        foreach (var part in HeadEntry.Menu(menu.Items, _state, _run))
         {
-            if (item.Line) top.Items.Add(new Separator().Use(BackgroundProperty, "Mat.Border"));
-            else top.Items.Add(Make(item));
+            top.Items.Add(part);
+            if (part is HeadEntry entry) _entries.Add(entry);
         }
         return top;
-    }
-
-    /// <summary>No line at the ends and never two of them.</summary>
-    internal static IEnumerable<HeadItem> Tidy(IReadOnlyList<HeadItem> items)
-    {
-        HeadItem? line = null;
-        var hasBegun = false;
-        foreach (var item in items)
-        {
-            if (item.Line)
-            {
-                line = item;
-                continue;
-            }
-            if (line is not null && hasBegun) yield return line;
-            (line, hasBegun) = (null, true);
-            yield return item;
-        }
-    }
-
-    private MenuItem Make(HeadItem item)
-    {
-        var icon = new MatIcon { Icon = item.Icon, Size = 16 };
-        // Fluent leaves room for its own key text, which knows only English.
-        var keys = new TextBlock { Text = item.Keys ?? "", Margin = new Thickness(32, 0, -18, 0), HorizontalAlignment = HorizontalAlignment.Right }.Use(TextBlock.ForegroundProperty, "Mat.TextMuted");
-        SetColumn(keys, 1);
-        var entry = new MenuItem { Header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { new TextBlock { Text = item.Text }, keys } }, Icon = icon, FocusAdorner = null }.Named(item.Text);
-        entry.Click += (_, _) => _run(item.Id);
-        _entries.Add((item, entry, icon, keys));
-        return entry;
     }
 
     /// <summary>The page has the keys and got Alt with this letter, or F10 (null).</summary>
