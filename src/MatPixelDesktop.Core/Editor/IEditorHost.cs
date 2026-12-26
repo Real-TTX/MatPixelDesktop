@@ -29,6 +29,12 @@ public interface IEditorHost
 
     void Draw(HeadState state);
 
+    /// <summary>The tools and their options: once, and again when the fonts of this computer are there.</summary>
+    void Draw(ToolSet tools);
+
+    /// <summary>The tool in the hand, its values, the colours, the zoom.</summary>
+    void Draw(ToolState state);
+
     /// <summary>A small picture of an open one.</summary>
     void Draw(string picture, byte[] png);
 

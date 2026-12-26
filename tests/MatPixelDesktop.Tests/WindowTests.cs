@@ -321,7 +321,7 @@ public sealed class WindowTests
 
     internal static IReadOnlyList<Button> Buttons(Window window) => [.. window.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible)];
     internal static IReadOnlyList<Tile> Tiles(Window window) => [.. window.GetVisualDescendants().OfType<Tile>().Where(tile => tile.IsEffectivelyVisible)];
-    internal static IReadOnlyList<string> Texts(Window window) => [.. window.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text ?? "")];
+    internal static IReadOnlyList<string> Texts(Visual part) => [.. part.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text ?? "")];
     internal static void Press(Button button) => button.RaiseEvent(new(Button.ClickEvent));
 
     internal static async Task Until(Func<bool> isSo, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(isSo))] string what = "")

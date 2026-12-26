@@ -37,6 +37,7 @@ internal sealed class MainWindow : MatWindow
     private readonly ContentControl _pageHost = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
     private readonly EditorHead _head;
     private readonly MenuBar _menuBar;
+    private readonly EditorTools _tools;
     private readonly EditorView _editor;
     private readonly Task _isReady;
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromMilliseconds(250) };
@@ -80,11 +81,20 @@ internal sealed class MainWindow : MatWindow
         });
         _head.Done += GiveKeysBack;
         _menuBar = new MenuBar(this, () => IsEditing, id => core.Editor.Run(id));
+        _tools = new EditorTools(new ToolOrders((name, data) => core.Editor.Order(name, data)), id => core.Editor.Run(id));
+        _tools.Options.KeysChanged += () =>
+        {
+            _menuBar.IsTyping = _tools.Options.IsTyping;
+            GiveKeysBack();
+        };
         // Above the title bar and not in it: its empty parts still move the window.
         var top = new Panel { Children = { _bar, _head } };
-        // A click up here takes the keys from the page.
-        top.PointerPressed += (_, _) => GiveKeysBack();
-        top.AddHandler(PointerReleasedEvent, (_, _) => GiveKeysBack(), RoutingStrategies.Bubble, handledEventsToo: true);
+        // A click there takes the keys from the page.
+        foreach (var part in new Control[] { top, _tools.Options, _tools.Column })
+        {
+            part.PointerPressed += (_, _) => GiveKeysBack();
+            part.AddHandler(PointerReleasedEvent, (_, _) => GiveKeysBack(), RoutingStrategies.Bubble, handledEventsToo: true);
+        }
         Activated += (_, _) => GiveKeysBack();
 
         _editor = new EditorView(new BrowserOptions(Path.Combine(core.Paths.DataFolder, "browser"), core.Paths.IsSeparate, core.Web.Folder is not null), () => core.Editor.Address) { IsVisible = false, PageTheme = saved.Theme, OpensMenu = OpenMenu };
@@ -97,10 +107,12 @@ internal sealed class MainWindow : MatWindow
         _editor.GivenUp += () => ForgetHead(isComing: false);
         _editor.Stuck += () => _ = AskAboutStuckAsync();
         var content = new Panel { Children = { _pageHost, _editor } }.Use(BackgroundProperty, "Mat.Surface");
-        Grid.SetColumn(content, 1);
-        var body = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Children = { _nav, content } };
-        Grid.SetRow(body, 1);
-        Content = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Children = { top, body } };
+        Grid.SetColumn(_tools.Column, 1);
+        Grid.SetColumn(content, 2);
+        var body = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*"), Children = { _nav, _tools.Column, content } };
+        Grid.SetRow(_tools.Options, 1);
+        Grid.SetRow(body, 2);
+        Content = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*"), Children = { top, _tools.Options, body } };
 
         var host = new EditorHost(this);
         _isReady = Task.Run(() => core.StartEditorAsync(host));
@@ -167,6 +179,7 @@ internal sealed class MainWindow : MatWindow
         _bar.Logo = IsEditing ? null : Ui.Logo;
         UseOwnTitleBar(_bar.Height);
         (_editor.IsVisible, _head.IsVisible, _pageHost.IsVisible, _nav.IsVisible) = (IsEditing, IsEditing, !IsEditing, !IsEditing);
+        _tools.IsEditing = IsEditing;
         ArrangeBrand();
         _nav.Select(_items[_place]);
         _menuBar.Arrange();
@@ -309,13 +322,19 @@ internal sealed class MainWindow : MatWindow
     {
         _head.Show(menus);
         _menuBar.Show(menus);
+        _tools.Show(menus);
     }
 
     public void OnHead(HeadState state)
     {
         _head.Show(state);
         _menuBar.Show(state);
+        _tools.Show(state);
     }
+
+    public void OnTools(ToolSet tools) => _tools.Show(tools);
+
+    public void OnTools(ToolState state) => _tools.Show(state);
 
     public void OnSmall(string picture, byte[] png) => _head.Show(picture, png);
 
@@ -323,6 +342,7 @@ internal sealed class MainWindow : MatWindow
     {
         _head.Forget(isComing);
         _menuBar.Show((HeadState?)null);
+        _tools.Forget();
     }
 
     public void OnShow(HostPage page)
@@ -417,10 +437,10 @@ internal sealed class MainWindow : MatWindow
 
     // ---------------------------------------------------------------------------------------- keys and the end
 
-    /// <summary>While somebody edits the keys belong to the page, unless a menu is open.</summary>
+    /// <summary>While somebody edits the keys belong to the page, unless a menu is open or somebody writes in a field of the window.</summary>
     private void GiveKeysBack() => Dispatcher.UIThread.Post(() =>
     {
-        if (IsEditing && !_isClosed && IsActive && !_head.IsOpen) _editor.TakeFocus();
+        if (IsEditing && !_isClosed && IsActive && !_head.IsOpen && !_tools.Options.HasKeys) _editor.TakeFocus();
     }, DispatcherPriority.Background);
 
     private bool OpenMenu(char? letter)
@@ -438,6 +458,8 @@ internal sealed class MainWindow : MatWindow
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
+        // In a field of the window they mean the text.
+        if (IsEditing && _tools.Options.HasKeys) return;
         // While somebody edits the page has the keys, except for a moment after a click on the title bar.
         if (IsEditing && !e.Handled && _head is { IsReady: true, Menus: { } menus } && EditorKeys.CommandOf(e, menus.Keys) is { } command)
         {

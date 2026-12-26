@@ -118,8 +118,7 @@ internal sealed class EditorHead : Grid
         _menu.Items.Clear();
         var letters = new HashSet<char>(menus.Keys.Keys.Where(key => key.StartsWith("alt+", StringComparison.Ordinal)).Select(key => char.ToUpperInvariant(key[^1])));
         foreach (var menu in menus.Menus) _menu.Items.Add(Make(menu, letters));
-        var save = Find("save");
-        var words = save is null ? "" : Hint(save);
+        var words = menus.Find("save")?.Hint ?? "";
         _save.Named(words);
         ToolTip.SetTip(_save, words);
         ShowEntries();
@@ -264,15 +263,11 @@ internal sealed class EditorHead : Grid
 
     private MenuItem? Top(char? letter) => _menu.Items.OfType<MenuItem>().FirstOrDefault(item => letter is null || item.Tag is char own && own == letter);
 
-    private HeadItem? Find(string id) => Menus?.Menus.SelectMany(menu => menu.Items).FirstOrDefault(item => item.Id == id);
-
-    private static string Hint(HeadItem item) => item.Keys is null ? item.Text : $"{item.Text} ({item.Keys})";
-
     /// <summary>A new picture or one that is there.</summary>
     private void Add()
     {
         var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
-        foreach (var item in new[] { "new", "open" }.Select(Find).OfType<HeadItem>())
+        foreach (var item in new[] { "new", "open" }.Select(id => Menus?.Find(id)).OfType<HeadItem>())
         {
             var entry = Ui.MenuItem(item.Icon, item.Text, () => _run(item.Id));
             flyout.Items.Add(entry);

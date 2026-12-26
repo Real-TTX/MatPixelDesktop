@@ -8,26 +8,32 @@ namespace MatPixelDesktop.Browser;
 /// <summary>What a program with a browser in it needs on macOS: the menu "Edit": without it Cmd+C and Cmd+V reach no web page.</summary>
 internal static class Mac
 {
+    /// <summary>What the commands of the editor mean in a field of the window.</summary>
+    public static readonly IReadOnlyDictionary<string, Action<TextBox>> OfField = new Dictionary<string, Action<TextBox>>
+    {
+        ["undo"] = box => box.Undo(), ["redo"] = box => box.Redo(), ["cut"] = box => box.Cut(), ["copy"] = box => box.Copy(), ["paste"] = box => box.Paste(), ["selectAll"] = box => box.SelectAll()
+    };
+
     /// <summary>For the fields of the window.</summary>
     public static NativeMenuItem EditMenu(Window window)
     {
         var edit = new NativeMenu();
-        void Add(string text, Key key, Action<TextBox> own, KeyModifiers more = KeyModifiers.None)
+        void Add(string text, Key key, string id, KeyModifiers more = KeyModifiers.None)
         {
             var item = new NativeMenuItem(text) { Gesture = new KeyGesture(key, KeyModifiers.Meta | more) };
             item.Click += (_, _) =>
             {
-                if (window.FocusManager?.GetFocusedElement() is TextBox box) own(box);
+                if (window.FocusManager?.GetFocusedElement() is TextBox box) OfField[id](box);
             };
             edit.Add(item);
         }
-        Add(T("Widerrufen", "Undo"), Key.Z, box => box.Undo());
-        Add(T("Wiederholen", "Redo"), Key.Z, box => box.Redo(), KeyModifiers.Shift);
+        Add(T("Widerrufen", "Undo"), Key.Z, "undo");
+        Add(T("Wiederholen", "Redo"), Key.Z, "redo", KeyModifiers.Shift);
         edit.Add(new NativeMenuItemSeparator());
-        Add(T("Ausschneiden", "Cut"), Key.X, box => box.Cut());
-        Add(T("Kopieren", "Copy"), Key.C, box => box.Copy());
-        Add(T("Einsetzen", "Paste"), Key.V, box => box.Paste());
-        Add(T("Alles auswählen", "Select All"), Key.A, box => box.SelectAll());
+        Add(T("Ausschneiden", "Cut"), Key.X, "cut");
+        Add(T("Kopieren", "Copy"), Key.C, "copy");
+        Add(T("Einsetzen", "Paste"), Key.V, "paste");
+        Add(T("Alles auswählen", "Select All"), Key.A, "selectAll");
         return new NativeMenuItem(T("Bearbeiten", "Edit")) { Menu = edit };
     }
 

@@ -93,9 +93,13 @@ public sealed class TestHost : IEditorHost
     public void Show(HostPage page) => Asked.Add($"show {page}");
     public HeadMenus? Menus { get; private set; }
     public HeadState? Head { get; private set; }
+    public ToolSet? Tools { get; private set; }
+    public ToolState? Tool { get; private set; }
     public Dictionary<string, byte[]> Small { get; } = [];
     public void Draw(HeadMenus menus) => Menus = menus;
     public void Draw(HeadState state) => Head = state;
+    public void Draw(ToolSet tools) => Tools = tools;
+    public void Draw(ToolState state) => Tool = state;
     public void Draw(string picture, byte[] png) => Small[picture] = png;
     public void Visit(Uri page) => Asked.Add($"visit {page.AbsoluteUri}");
 }

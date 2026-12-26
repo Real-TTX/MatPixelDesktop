@@ -12,6 +12,7 @@ internal sealed class MenuBar
     private static readonly Dictionary<string, string> OfField = new() { ["undo"] = "undo:", ["redo"] = "redo:", ["cut"] = "cut:", ["copy"] = "copy:", ["paste"] = "paste:", ["selectAll"] = "selectAll:" };
     /// <summary>They are in the menu of the program, below its name.</summary>
     private static readonly string[] OfProgram = ["settings", "about"];
+    private readonly Window _window;
     private readonly Func<bool> _isEditing;
     private readonly Action<string> _run;
     /// <summary>There is one for as long as the window lives: Avalonia cannot put another one in its place on a Mac, only change what is in it.</summary>
@@ -23,7 +24,7 @@ internal sealed class MenuBar
 
     public MenuBar(Window window, Func<bool> isEditing, Action<string> run)
     {
-        (_isEditing, _run) = (isEditing, run);
+        (_window, _isEditing, _run) = (window, isEditing, run);
         _own = Mac.EditMenu(window);
         _bar.Add(_own);
         NativeMenu.SetMenu(window, _bar);
@@ -31,6 +32,17 @@ internal sealed class MenuBar
 
     /// <summary>For tests.</summary>
     internal static Action<string> SendToField { get; set; } = Mac.SendToField;
+
+    /// <summary>Somebody writes in a field of the window, not of the page.</summary>
+    public bool IsTyping
+    {
+        get;
+        set
+        {
+            field = value;
+            ShowEntries();
+        }
+    }
 
     public void Show(HeadMenus menus)
     {
@@ -76,7 +88,11 @@ internal sealed class MenuBar
 
     internal void Choose(string id)
     {
-        if (_state?.Typing is not null && OfField.TryGetValue(id, out var action)) SendToField(action);
+        if (IsTyping && Mac.OfField.TryGetValue(id, out var own))
+        {
+            if (_window.FocusManager?.GetFocusedElement() is TextBox box) own(box);
+        }
+        else if (_state?.Typing is not null && OfField.TryGetValue(id, out var action)) SendToField(action);
         else _run(id);
     }
 
@@ -84,7 +100,7 @@ internal sealed class MenuBar
     {
         foreach (var (item, entry) in _entries)
         {
-            var isTyping = _state?.Typing is not null && OfField.ContainsKey(item.Id);
+            var isTyping = (IsTyping || _state?.Typing is not null) && OfField.ContainsKey(item.Id);
             entry.IsEnabled = isTyping || _state is not null && _state.Typing != "dialog" && !_state.Off.Contains(item.Id);
             if (_state?.Marks.Contains(item.Id) != true) continue;
             entry.ToggleType = NativeMenuItemToggleType.CheckBox;

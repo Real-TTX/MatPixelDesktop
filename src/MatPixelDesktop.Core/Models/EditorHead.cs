@@ -6,12 +6,19 @@ namespace MatPixelDesktop.Core.Models;
 /// <param name="Icon">A name of MatPixel's sprites.</param>
 /// <param name="Key">"ctrl+z" (⌘ on a Mac); null for an entry without a key.</param>
 /// <param name="Keys">The same as it is written on this keyboard.</param>
-public sealed record HeadItem(string Id = "", string Text = "", string Icon = "", string? Key = null, string? Keys = null, bool Line = false);
+public sealed record HeadItem(string Id = "", string Text = "", string Icon = "", string? Key = null, string? Keys = null, bool Line = false)
+{
+    /// <summary>"Rückgängig (Strg+Z)", for a button without words.</summary>
+    public string Hint => Keys is null ? Text : $"{Text} ({Keys})";
+}
 
 public sealed record HeadMenu(string Id, string Text, IReadOnlyList<HeadItem> Items);
 
 /// <param name="Keys">Every key of the editor and the command it means.</param>
-public sealed record HeadMenus(IReadOnlyList<HeadMenu> Menus, IReadOnlyDictionary<string, string> Keys);
+public sealed record HeadMenus(IReadOnlyList<HeadMenu> Menus, IReadOnlyDictionary<string, string> Keys)
+{
+    public HeadItem? Find(string id) => Menus.SelectMany(menu => menu.Items).FirstOrDefault(item => item.Id == id);
+}
 
 public sealed record HeadPicture(string Id, string Name, bool Unsaved);
 

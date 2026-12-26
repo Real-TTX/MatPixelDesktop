@@ -69,17 +69,39 @@ internal static class Hand
     }
 
     /// <summary>A click of the mouse in the middle of something, or at a point of it.</summary>
-    public static async Task ClickAsync(Visual target, Point? at = null)
+    public static Task ClickAsync(Visual target, Point? at = null) => DragAsync(target, [at ?? new Point(target.Bounds.Width / 2, target.Bounds.Height / 2)]);
+
+    /// <summary>Pressed at the first point, let go at the last one.</summary>
+    public static async Task DragAsync(Visual target, params Point[] way)
     {
-        var point = target.PointToScreen(at ?? new Point(target.Bounds.Width / 2, target.Bounds.Height / 2));
-        SetCursorPos(point.X, point.Y);
+        Move(way[0], isHeld: false);
         await Task.Delay(120);
-        foreach (var flags in new uint[] { 2, 4 })
+        Press(way[0], isDown: true);
+        foreach (var point in way.Skip(1))
         {
-            SendInput(1, [new Input { Type = 0, Data = new Data { Mouse = new Mouse { Flags = flags } } }], Marshal.SizeOf<Input>());
-            await Task.Delay(60);
+            await Task.Delay(30);
+            Move(point, isHeld: true);
         }
+        await Task.Delay(60);
+        Press(way[^1], isDown: false);
         await Task.Delay(250);
+
+        void Move(Point at, bool isHeld)
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                var point = target.PointToScreen(at);
+                SetCursorPos(point.X, point.Y);
+            }
+            // NSEventTypeLeftMouseDragged, …MouseMoved
+            else MouseOnMac(target, at, isHeld ? 6u : 5u);
+        }
+
+        void Press(Point at, bool isDown)
+        {
+            if (OperatingSystem.IsWindows()) SendInput(1, [new Input { Type = 0, Data = new Data { Mouse = new Mouse { Flags = isDown ? 2u : 4u } } }], Marshal.SizeOf<Input>());
+            else MouseOnMac(target, at, isDown ? 1u : 2u);
+        }
     }
 
     // ---- macOS ----
@@ -87,13 +109,27 @@ internal static class Hand
     [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "objc_msgSend")]
     private static extern IntPtr KeyEvent(IntPtr type, IntPtr selector, nuint kind, double x, double y, nuint flags, double time, IntPtr window, IntPtr context, IntPtr characters, IntPtr plain, [MarshalAs(UnmanagedType.I1)] bool isRepeat, ushort code);
 
+    [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "objc_msgSend")]
+    private static extern IntPtr MouseEvent(IntPtr type, IntPtr selector, nuint kind, double x, double y, nuint flags, double time, IntPtr window, IntPtr context, nint number, nint clicks, float pressure);
+
+    /// <summary>Into the window itself: the system would need the permission to use the mouse. AppKit counts from the bottom.</summary>
+    private static void MouseOnMac(Visual target, Point at, uint kind)
+    {
+        var top = TopLevel.GetTopLevel(target)!;
+        var point = target.TranslatePoint(at, top)!.Value;
+        var window = top.TryGetPlatformHandle()!.Handle;
+        var e = MouseEvent(Class("NSEvent"), Selector("mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:"), kind, point.X, top.Bounds.Height - point.Y, 0, Environment.TickCount64 / 1000.0,
+            Send(window, Selector("windowNumber")), IntPtr.Zero, 0, kind is 1 or 2 ? 1 : 0, kind is 1 or 6 ? 1 : 0);
+        Send(window, Selector("sendEvent:"), e);
+    }
+
     private static IntPtr Application => Send(Class("NSApplication"), Selector("sharedApplication"));
 
     private static void PressOnMac(string key, With with)
     {
         var (code, text) = key switch
         {
-            "enter" => (36, "\r"), "escape" => (53, "\u001b"), "a" => (0, key), "b" => (11, key), "c" => (8, key), "e" => (14, key), "j" => (38, key), "n" => (45, key), "v" => (9, key), "z" => (6, key),
+            "enter" => (36, "\r"), "escape" => (53, "\u001b"), "a" => (0, key), "b" => (11, key), "c" => (8, key), "e" => (14, key), "j" => (38, key), "n" => (45, key), "v" => (9, key), "4" => (21, key), "2" => (19, key), "z" => (6, key),
             _ => throw new ArgumentException(key)
         };
         nuint flags = 0;

@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Http;
 
 namespace MatPixelDesktop.Core.Editor;
 
-/// <summary>The head of the editor, which the window draws: menus, open pictures, saving (docs/HOST.md of MatPixel, "Parts the app draws").</summary>
+/// <summary>What the window draws of the editor: the head with menus, open pictures and saving, and the tools (docs/HOST.md of MatPixel, "Parts the app draws").</summary>
 public sealed partial class EditorService
 {
     private const int SmallLimit = 256 * 1024;
@@ -22,10 +22,14 @@ public sealed partial class EditorService
     public void ClosePicture(string picture) => TellNow("picture", new { id = picture, close = true });
 
     /// <summary>A click counts for the page that is there. One that comes later knows nothing of it.</summary>
-    private void TellNow(string name, object data)
+    /// <returns>False when nobody listens.</returns>
+    private bool TellNow(string name, object data)
     {
-        lock (_gate) _line?.Writer.TryWrite((name, JsonSerializer.Serialize(data, Json)));
+        lock (_gate) return _line?.Writer.TryWrite((name, JsonSerializer.Serialize(data, Json))) == true;
     }
+
+    /// <summary>What somebody does with the tools (<see cref="ToolOrders"/>).</summary>
+    public bool Order(string name, object data) => TellNow(name, data);
 
     private void MapHead(WebApplication app)
     {
@@ -40,6 +44,20 @@ public sealed partial class EditorService
         {
             var state = await WholeAsync<HeadState>(http);
             if (state.Pictures.Contains(null!)) throw new JsonException();
+            _host.Draw(state);
+            return Results.NoContent();
+        });
+        app.MapPost("/host/native/tools", async (HttpContext http) =>
+        {
+            var tools = await WholeAsync<ToolSet>(http);
+            if (tools.Tools.Any(tool => tool is null || tool.Options.Contains(null!))) throw new JsonException();
+            _host.Draw(tools);
+            return Results.NoContent();
+        });
+        app.MapPost("/host/native/tool", async (HttpContext http) =>
+        {
+            var state = await WholeAsync<ToolState>(http);
+            if (state.Colours.Contains(null!) || state.Panels.Contains(null!)) throw new JsonException();
             _host.Draw(state);
             return Results.NoContent();
         });

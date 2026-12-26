@@ -311,7 +311,7 @@ public sealed partial class EditorService : IAsyncDisposable
         app.MapGet(PagePath, (HttpContext http) =>
         {
             http.Response.Headers.CacheControl = "no-store";
-            return Results.Text(EditorPage.Make(_web, _version, new HostInfo("MatPixel", HostInfo.System, Pictures.Reads, Pictures.Writes, ["head"]), _theme, Language), "text/html; charset=utf-8");
+            return Results.Text(EditorPage.Make(_web, _version, new HostInfo("MatPixel", HostInfo.System, Pictures.Reads, Pictures.Writes, ["head", "tools"]), _theme, Language), "text/html; charset=utf-8");
         });
         // The other pages of MatPixel are those of a server. An answer without content leaves the editor where it is.
         app.MapGet("/", () =>

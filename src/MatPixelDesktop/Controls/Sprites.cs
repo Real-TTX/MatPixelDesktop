@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
 using Avalonia;
@@ -8,7 +9,7 @@ using MatPixelDesktop.Core.Storage;
 namespace MatPixelDesktop.Controls;
 
 /// <summary>The icons of the editor as shapes of <see cref="MatDesktop.MatIcon"/>: whatever the editor names in its menus is there, also when a later one has new icons.</summary>
-internal static class Sprites
+internal static partial class Sprites
 {
     private static readonly string[] Files = ["img/app-icons.svg", "matui/matui-icons.svg"];
 
@@ -40,6 +41,12 @@ internal static class Sprites
         return data.Length > 0 ? StreamGeometry.Parse(data) : null;
     }
 
+    /// <summary>The shapes of an icon become one. A path that begins with "m 5 9 3 3" would then go on where the one before it ended.</summary>
+    internal static string Alone(string way) => Beginning().Replace(way, match => $"M{match.Groups[1].Value},{match.Groups[2].Value}{(match.Groups[3].Success ? " l" : " ")}", 1);
+
+    [GeneratedRegex(@"^\s*m\s*([+-]?(?:\d+\.?\d*|\.\d+))[\s,]*([+-]?(?:\d+\.?\d*|\.\d+))[\s,]*(?=([\d.+-])?)")]
+    private static partial Regex Beginning();
+
     private static bool IsFilled(XElement shape) => shape.AncestorsAndSelf().Select(item => (string?)item.Attribute("fill")).FirstOrDefault(fill => fill is not null) is { } first && first != "none";
 
     private static string? DataOf(XElement shape)
@@ -49,7 +56,7 @@ internal static class Sprites
         static string Round(double x, double y, double across, double down) => Write($"M{x - across},{y} a{across},{down} 0 1,0 {2 * across},0 a{across},{down} 0 1,0 {-2 * across},0 z");
         switch (shape.Name.LocalName)
         {
-            case "path": return (string?)shape.Attribute("d");
+            case "path": return (string?)shape.Attribute("d") is { } way ? Alone(way) : null;
             case "line": return Write($"M{Of("x1")},{Of("y1")} L{Of("x2")},{Of("y2")}");
             case "polyline": return "M" + (string?)shape.Attribute("points");
             case "polygon": return "M" + (string?)shape.Attribute("points") + " z";

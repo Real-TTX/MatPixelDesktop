@@ -52,6 +52,18 @@ try {
   await head((now) => now.Pictures[0].Unsaved && !now.Off.includes('undo'), 'a layer from the menu');
   program.say('run undo');
   await head((now) => now.Off.includes('undo') && !now.Off.includes('redo'), 'taken back');
+  // ---- the tools, which the window draws, too ---------------------------------------------------------------------------------------
+  const tool = (isSo, what) => program.has(() => { const now = program.lines.filter((line) => line.startsWith('TOOL ')).at(-1); return now && isSo(JSON.parse(now.slice(5))); }).then((is) => check(is, what));
+  const { Tools: tools } = JSON.parse(await program.line('TOOLS'));
+  check(tools.length === 12 && tools.every((one) => one.Options.every((option) => option.IsWhole)), 'the tools come with their options');
+  check((await page.locator('.mp-bar--tools, .mp-bar--options, .mp-bar--zoom').count()) === 0, 'and the page has no bars of its own');
+  program.say('tool eraser');
+  await tool((now) => now.Id === 'eraser' && now.N === 1, 'a tool of the window');
+  program.say('set eraser size 321');
+  await tool((now) => now.Values.size === 321, 'and a value');
+  check((await page.evaluate(() => [matpixel.tool, matpixel.tools.eraser.size].join())) === 'eraser,321', 'both are in the page');
+  program.say('run zoomIn');
+  await tool((now) => /^\d+ %$/.test(now.Zoom) && now.Zoom !== '100 %', 'the zoom');
   program.say('shut ' + heads().at(-1).Active);
   await page.locator('dialog[open] .mat-btn--danger').click();
   await head((now) => now.Pictures.length === 0, 'closed');

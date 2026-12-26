@@ -28,6 +28,10 @@ internal sealed class EditorHost(MainWindow window) : IEditorHost
 
     public void Draw(HeadState state) => Ui.Post(() => window.OnHead(state));
 
+    public void Draw(ToolSet tools) => Ui.Post(() => window.OnTools(tools));
+
+    public void Draw(ToolState state) => Ui.Post(() => window.OnTools(state));
+
     public void Draw(string picture, byte[] png) => Ui.Post(() => window.OnSmall(picture, png));
 
     public void Visit(Uri page) => Ui.Post(() => Ui.OpenExternal(page.AbsoluteUri));

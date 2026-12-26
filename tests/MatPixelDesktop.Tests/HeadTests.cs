@@ -167,6 +167,15 @@ public sealed class HeadTests
             Assert.Equal(["copy:"], sent);
             bar.Show(JsonSerializer.SerializeToElement(State([Picture("a", "Strand")], "a", off: [], typing: "dialog")).Deserialize<HeadState>(JsonSerializerOptions.Web)!);
             Assert.Equal((true, false), (copy.IsEnabled, size.IsEnabled));
+            // In a field of the window copying is its own matter: neither the page nor the picture hears of it.
+            bar.Show(JsonSerializer.SerializeToElement(State([Picture("a", "Strand")], "a", off: ["copy", "undo"])).Deserialize<HeadState>(JsonSerializerOptions.Web)!);
+            Assert.False(copy.IsEnabled);
+            bar.IsTyping = true;
+            Assert.True(copy.IsEnabled && undo.IsEnabled);
+            bar.Choose("copy");
+            Assert.Equal((1, 2), (sent.Count, chosen.Count));
+            bar.IsTyping = false;
+            Assert.False(copy.IsEnabled);
             isEditing = false;
             bar.Arrange();
             Assert.Equal(["Bearbeiten"], Heads());

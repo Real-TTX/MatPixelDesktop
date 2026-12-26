@@ -1,6 +1,6 @@
 # A native surface around the canvas
 
-Plan of 26 December 2026. Step 1 is built, the others wait for the word of the owner.
+Plan of 26 December 2026. Steps 1 and 2 are built, the others wait for the word of the owner.
 
 The program draws the header, the menus, the tools, the options, the right column and the dialogs itself. The canvas stays the page in the browser of the system: an experiment (branch `probe/native-canvas`, `probe/README.md`)
 showed the same pixels and hardly any gain from a native one. The editor in a browser keeps its own surface.
@@ -75,6 +75,15 @@ The window appears at once; the page needs 1.7 to 4.7 seconds, until then its pl
 - **The menu bar of a Mac stays the same object** for the life of the window; only what is in it changes.
 - **Pasting belongs to the page**, not to the menu: the page asks the program for the clipboard, so a picture comes in exactly once.
 - A Mac with a locked screen has no active window. `tests/RealWindow` lets the window say that it is the active one; the rest of the way of a key is the real one.
+
+## Learned in step 2
+
+- **An option is data with a kind** (`docs/HOST.md` of MatPixel): the curve of a slider is a power, not a function, so both sides calculate the same. The same table stands in the tests of both.
+- **Only the newest state counts:** `ToolOrders` numbers what somebody does and puts states aside that are older. It needs no timer: whatever the page says a second later counts again.
+- **The two colours belong to the tools** and stay when the window is low or the right column is a drawer.
+- **A field of the window ends by itself** when somebody clicks into the page: Avalonia hears that the view of the browser took the keys. Until then no command runs, and on a Mac copy, paste and undo of the menu bar mean the field.
+- **The shapes of an icon are one path here:** a part that begins with a small `m` needs its own beginning (`Sprites.Alone`), or it is drawn beside the icon.
+- All options fit at 1360 px in both languages (a test measures it); in a narrower window they fade out at the edge and the wheel brings them.
 
 ## Not known yet
 

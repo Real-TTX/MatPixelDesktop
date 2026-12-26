@@ -180,8 +180,7 @@ async Task HeadAsync()
     await Until(() => head.IsReady, "the menus are back");
 
     // In a field the same keys mean the text, and none of them reaches the picture.
-    await AskAsync("matpixel.setTool('shape')");
-    await AskAsync("(() => { const field = [...document.querySelectorAll('.mp-bar--options input[type=number]')].find((one) => one.offsetParent); field.id = 'field'; field.focus(); field.value = '37'; return 'there'; })()");
+    await AskAsync("(() => { const field = document.querySelector('.mp-panel--colour input.mat-input'); field.focus(); field.value = '37'; return 'there'; })()");
     await Task.Delay(300);
     await Hand.KeyAsync("a", Hand.With.Main);
     await Hand.KeyAsync("c", Hand.With.Main);
@@ -190,10 +189,74 @@ async Task HeadAsync()
     await Until(async () => await window.Clipboard!.TryGetTextAsync() == "37", "in a field the keys select and copy its text");
     Check(await Layers() == 3, "and leaves the picture alone");
     await AskAsync("document.activeElement.blur()");
+    await ToolsAsync();
     if (OperatingSystem.IsWindows()) await WindowsHeadAsync(head);
     await AskAsync("matpixel.setTool('hand')");
     await Hand.KeyAsync("b");
     await Until(async () => await Tool() == "brush", "in the end the page has the keys");
+}
+
+// The tools and their options are of the window, too. The mouse is the real one on Windows; on a Mac it goes into the own window.
+async Task ToolsAsync()
+{
+    var (column, bar) = (window!.GetVisualDescendants().OfType<ToolColumn>().Single(), window!.GetVisualDescendants().OfType<OptionBar>().Single());
+    await Until(() => bar.IsEnabled && column.IsEnabled, "the window has the tools of the editor");
+    Check(await AskAsync("document.querySelectorAll('.mp-bar--tools, .mp-bar--options').length") == "0", "and the page none of its own");
+    await AskAsync("matpixel.setTool('hand')");
+    await Hand.ClickAsync(Button(column, "eraser"));
+    await Until(async () => await Tool() == "eraser", "a click chooses a tool");
+    await Hand.KeyAsync("b");
+    await Until(async () => await Tool() == "brush", "after it the page has the keys");
+    await Until(() => Find<ValueSlider>(bar).Count == 3, "the brush has its options");
+    var slider = Find<ValueSlider>(bar)[0];
+    var began = Stopwatch.StartNew();
+    await Hand.DragAsync(slider, [.. Enumerable.Range(0, 12).Select(i => new Avalonia.Point(10 + i * 4, slider.Bounds.Height / 2))]);
+    var size = Math.Round(1 + 999 * Math.Pow(slider.Value, 2.6));
+    await Until(async () => await AskAsync("matpixel.tools.brush.size") == $"{size}", $"a slider gives the brush its size ({size} px, {began.ElapsedMilliseconds} ms)");
+    Picture("2-tools");
+    Screen("2-tools-screen");
+    await Hand.KeyAsync("e");
+    await Until(async () => await Tool() == "eraser", "and the page has the keys again");
+
+    // A field of the window: the keys mean its text.
+    await AskAsync("matpixel.setTool('select')");
+    await Until(() => Find<NumberField>(bar).Any(one => one.IsEffectivelyVisible), "the selection has a number");
+    var field = Find<NumberField>(bar).First(one => one.IsEffectivelyVisible);
+    await Hand.ClickAsync(field);
+    await Until(() => field.IsFocused, "a click begins to write in it");
+    await Hand.KeyAsync("a", Hand.With.Main);
+    await Hand.KeyAsync("4");
+    await Hand.KeyAsync("2");
+    await Hand.KeyAsync("b");
+    await Hand.KeyAsync("a", Hand.With.Main);
+    await Hand.KeyAsync("c", Hand.With.Main);
+    await Until(async () => (await window!.Clipboard!.TryGetTextAsync())?.StartsWith("42", StringComparison.Ordinal) == true, "its keys select and copy the text");
+    Check(await AskAsync("matpixel.tool + ' ' + matpixel.tools.select.feather + ' ' + matpixel.doc.layers.length") == "select 42 3", "the value counts at once, and the picture hears none of the keys");
+    await Hand.KeyAsync("enter");
+    await Until(() => !field.IsFocused, "Enter ends it");
+    await Hand.KeyAsync("b");
+    await Until(async () => await Tool() == "brush", "and the page has the keys");
+
+    // Whoever goes to the picture without Enter is done, too.
+    await AskAsync("matpixel.setTool('select')");
+    await Until(() => field.IsEffectivelyVisible, "once more");
+    await Hand.ClickAsync(field);
+    await Hand.KeyAsync("a", Hand.With.Main);
+    await Hand.KeyAsync("2");
+    await Hand.ClickAsync(browser!.Control, new Avalonia.Point(60, browser.Control.Bounds.Height - 60));
+    await Until(async () => !bar.HasKeys && await AskAsync("matpixel.tools.select.feather") == "2", "a click into the picture ends it as well");
+    await Hand.KeyAsync("e");
+    await Until(async () => await Tool() == "eraser", "and the keys go there");
+
+    window.Core.Editor.Run("addLayer");
+    await Until(async () => await Layers() == 4, "a layer");
+    await Hand.ClickAsync(bar.GetVisualDescendants().OfType<Button>().First(one => (one.Content as MatDesktop.MatIcon)?.Icon == "undo"));
+    await Until(async () => await Layers() == 3, "the button takes it back");
+    await Hand.ClickAsync(bar.GetVisualDescendants().OfType<Button>().First(one => (one.Content as MatDesktop.MatIcon)?.Icon == "plus"));
+    await Until(async () => await AskAsync("matpixel.engine.view.z") != "1", "and one brings the picture closer");
+
+    static Button Button(Visual part, string tag) => part.GetVisualDescendants().OfType<Button>().Single(one => one.Tag as string == tag);
+    static List<T> Find<T>(Visual part) where T : Control => [.. part.GetVisualDescendants().OfType<T>()];
 }
 
 // What only a window of Windows has: menus that open above the page.

@@ -1,0 +1,56 @@
+{ "tools": [
+  {"id":"move","text":"Move","icon":"move","hint":"Move (M)","options":[
+    {"kind":"hint","label":"Drag to move; handles resize and rotate."}]},
+  {"id":"select","text":"Select","icon":"square-dashed","hint":"Select (S)","options":[
+    {"kind":"choice","key":"form","label":"Shape of the selection","options":[{"value":"rect","text":"Rectangle","icon":"square-dashed"},{"value":"ellipse","text":"Ellipse","icon":"circle-dashed"},{"value":"lasso","text":"Lasso","icon":"lasso"},{"value":"wand","text":"Magic wand","icon":"wand"}]},
+    {"kind":"choice","key":"op","label":"What happens to the selection","options":[{"value":"replace","text":"New selection","icon":"op-replace"},{"value":"add","text":"Add (Shift)","icon":"op-add"},{"value":"subtract","text":"Subtract (Alt)","icon":"op-subtract"},{"value":"intersect","text":"Keep what lies in both","icon":"op-intersect"}]},
+    {"kind":"slider","key":"tolerance","label":"Tolerance","min":0,"max":255,"step":1,"unit":"%","times":0.39215686274509803},
+    {"kind":"toggle","key":"connected","label":"Connected only"},
+    {"kind":"toggle","key":"all","label":"All layers"},
+    {"kind":"number","key":"feather","label":"Soft edge","min":0,"max":100,"step":1,"unit":"px"}]},
+  {"id":"crop","text":"Crop","icon":"crop","hint":"Crop (C)","options":[
+    {"kind":"list","key":"ratio","label":"Aspect ratio","options":[{"value":"free","text":"Free"},{"value":"keep","text":"Like the picture"},{"value":"1:1","text":"1 : 1"},{"value":"3:2","text":"3 : 2"},{"value":"4:3","text":"4 : 3"},{"value":"16:9","text":"16 : 9"},{"value":"9:16","text":"9 : 16"}]},
+    {"kind":"hint","label":"Drag the frame, then press Enter."}]},
+  {"id":"brush","text":"Brush","icon":"brush","hint":"Brush (B)","options":[
+    {"kind":"slider","key":"size","label":"Size","min":1,"max":1000,"step":1,"unit":"px","power":2.6},
+    {"kind":"slider","key":"hardness","label":"Hardness","min":0,"max":1,"step":0.01,"unit":"%","times":100},
+    {"kind":"slider","key":"opacity","label":"Opacity","min":0.01,"max":1,"step":0.01,"unit":"%","times":100}]},
+  {"id":"eraser","text":"Eraser","icon":"eraser","hint":"Eraser (E)","options":[
+    {"kind":"slider","key":"size","label":"Size","min":1,"max":1000,"step":1,"unit":"px","power":2.6},
+    {"kind":"slider","key":"hardness","label":"Hardness","min":0,"max":1,"step":0.01,"unit":"%","times":100},
+    {"kind":"slider","key":"opacity","label":"Opacity","min":0.01,"max":1,"step":0.01,"unit":"%","times":100}]},
+  {"id":"clone","text":"Clone stamp","icon":"stamp","hint":"Clone stamp (L)","options":[
+    {"kind":"slider","key":"size","label":"Size","min":1,"max":1000,"step":1,"unit":"px","power":2.6},
+    {"kind":"slider","key":"hardness","label":"Hardness","min":0,"max":1,"step":0.01,"unit":"%","times":100},
+    {"kind":"slider","key":"opacity","label":"Opacity","min":0.01,"max":1,"step":0.01,"unit":"%","times":100},
+    {"kind":"button","key":"source","label":"Set source","icon":"stamp"},
+    {"kind":"toggle","key":"aligned","label":"Aligned"},
+    {"kind":"toggle","key":"all","label":"All layers"}]},
+  {"id":"fill","text":"Fill","icon":"fill","hint":"Fill (F)","options":[
+    {"kind":"slider","key":"tolerance","label":"Tolerance","min":0,"max":255,"step":1,"unit":"%","times":0.39215686274509803},
+    {"kind":"slider","key":"opacity","label":"Opacity","min":0.01,"max":1,"step":0.01,"unit":"%","times":100},
+    {"kind":"toggle","key":"connected","label":"Connected only"},
+    {"kind":"toggle","key":"all","label":"All layers"}]},
+  {"id":"gradient","text":"Gradient","icon":"gradient","hint":"Gradient (G)","options":[
+    {"kind":"choice","key":"form","label":"Kind of gradient","options":[{"value":"linear","text":"Linear","icon":"gradient"},{"value":"radial","text":"Radial","icon":"gradient-radial"}]},
+    {"kind":"list","key":"to","label":"Ends in","options":[{"value":"back","text":"Second colour"},{"value":"none","text":"Transparent"}]},
+    {"kind":"slider","key":"opacity","label":"Opacity","min":0.01,"max":1,"step":0.01,"unit":"%","times":100}]},
+  {"id":"text","text":"Text","icon":"type","hint":"Text (T)","options":[
+    {"kind":"font","key":"font","label":"Font","options":[{"value":"Inter","text":"Inter","group":"MatPixel"},{"value":"Nunito","text":"Nunito","group":"MatPixel"},{"value":"Poppins","text":"Poppins","group":"MatPixel"},{"value":"Baloo 2","text":"Baloo 2","group":"MatPixel"},{"value":"Fredoka","text":"Fredoka","group":"MatPixel"},{"value":"Lora","text":"Lora","group":"MatPixel"},{"value":"Cormorant Garamond","text":"Cormorant Garamond","group":"MatPixel"},{"value":"Cinzel","text":"Cinzel","group":"MatPixel"},{"value":"Abril Fatface","text":"Abril Fatface","group":"MatPixel"},{"value":"Anton","text":"Anton","group":"MatPixel"},{"value":"Bebas Neue","text":"Bebas Neue","group":"MatPixel"},{"value":"Amatic SC","text":"Amatic SC","group":"MatPixel"},{"value":"Patrick Hand","text":"Patrick Hand","group":"MatPixel"},{"value":"Great Vibes","text":"Great Vibes","group":"MatPixel"},{"value":"Permanent Marker","text":"Permanent Marker","group":"MatPixel"},{"value":"IBM Plex Mono","text":"IBM Plex Mono","group":"MatPixel"}]},
+    {"kind":"number","key":"size","label":"Size","min":4,"max":2000,"step":1,"unit":"px"},
+    {"kind":"toggle","key":"bold","label":"Bold","icon":"bold"},
+    {"kind":"toggle","key":"italic","label":"Italic","icon":"italic"},
+    {"kind":"choice","key":"align","label":"Alignment","options":[{"value":"left","text":"Left","icon":"align-left"},{"value":"center","text":"Centred","icon":"align-center"},{"value":"right","text":"Right","icon":"align-right"}]},
+    {"kind":"number","key":"line","label":"Line spacing","unit":"","min":0.7,"max":3,"step":0.05}]},
+  {"id":"shape","text":"Shape","icon":"shapes","hint":"Shape (O)","options":[
+    {"kind":"choice","key":"form","label":"Shape","options":[{"value":"rect","text":"Rectangle","icon":"square"},{"value":"ellipse","text":"Ellipse","icon":"circle"},{"value":"triangle","text":"Triangle","icon":"triangle"},{"value":"star","text":"Star","icon":"star"},{"value":"line","text":"Line","icon":"slash"},{"value":"arrow","text":"Arrow","icon":"arrow-up-right"}]},
+    {"kind":"toggle","key":"fill","label":"Fill"},
+    {"kind":"toggle","key":"stroke","label":"Outline"},
+    {"kind":"number","key":"width","label":"Line","min":1,"max":300,"step":1,"unit":"px"},
+    {"kind":"number","key":"radius","label":"Corners","min":0,"max":1000,"step":1,"unit":"px"},
+    {"kind":"number","key":"points","label":"Points","unit":"","min":3,"max":20,"step":1}]},
+  {"id":"pipette","text":"Pipette","icon":"pipette","hint":"Pipette (K)","options":[
+    {"kind":"hint","label":"Click into the picture to pick a colour."}]},
+  {"id":"hand","text":"Hand","icon":"hand","hint":"Hand (H)","options":[
+    {"kind":"hint","label":"Drag the picture to move it."}]}
+] }

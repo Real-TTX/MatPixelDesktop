@@ -7,6 +7,7 @@ using MatPixelDesktop.Core.Models;
 // EditorHost <data folder>: prints the address to enter and one line for everything the editor asks of the program. Ends with its input. The lines it takes:
 //   open <file>|<file> …   new   paste   theme light|dark|system   close       what the program tells the page; an order of MatPhoto (order.mpedit) is a file like the others
 //   run <command>   choose <picture>   shut <picture>                         what somebody chooses in the head of the window
+//   tool <id>   set <tool> <key> <value as JSON>                              what somebody does with the tools
 //   pick <file>|<file> …   save <file>   clipboard <png>                        what the next dialog and the clipboard give
 //   connect server|cloud|photo <address>   disconnect                           the connections: prints CODE <code> <page to allow it>, then CONNECTED <account>
 Console.OutputEncoding = System.Text.Encoding.UTF8;
@@ -17,6 +18,7 @@ Directory.CreateDirectory(folder);
 await using var app = new MatPixelApp(new AppPaths(folder) { IsSeparate = true }, "test");
 var host = new ConsoleHost();
 await app.StartEditorAsync(host);
+var orders = new ToolOrders(app.Editor.Order);
 Console.WriteLine($"ENTER {app.Editor.Address}");
 Console.WriteLine($"WEB {app.Web.Folder ?? "packed"}");
 using var input = new StreamReader(Console.OpenStandardInput(), new System.Text.UTF8Encoding(false));
@@ -37,6 +39,8 @@ async Task RunAsync(string word, string rest)
         case "run": app.Editor.Run(rest); break;
         case "choose": app.Editor.Choose(rest); break;
         case "shut": app.Editor.ClosePicture(rest); break;
+        case "tool": orders.Choose(rest); break;
+        case "set" when rest.Split(' ', 3) is [var tool, var key, var value]: orders.Set(tool, key, JsonSerializer.Deserialize<JsonElement>(value)); break;
         case "theme": app.Editor.Theme = rest; break;
         case "close": Console.WriteLine($"CLOSED {await app.Editor.CloseAsync(TimeSpan.FromSeconds(10))}"); break;
         case "pick": host.ToOpen = rest.Split('|'); break;
@@ -93,6 +97,8 @@ internal sealed class ConsoleHost : IEditorHost
     public void Show(HostPage page) => Console.WriteLine($"SHOW {page}");
     public void Draw(HeadMenus menus) => Console.WriteLine("MENUS " + JsonSerializer.Serialize(menus));
     public void Draw(HeadState state) => Console.WriteLine("HEAD " + JsonSerializer.Serialize(state));
+    public void Draw(ToolSet tools) => Console.WriteLine("TOOLS " + JsonSerializer.Serialize(tools));
+    public void Draw(ToolState state) => Console.WriteLine("TOOL " + JsonSerializer.Serialize(state));
     public void Draw(string picture, byte[] png) => Console.WriteLine($"SMALL {picture} {png.Length}");
     public void Visit(Uri page) => Console.WriteLine($"VISIT {page.AbsoluteUri}");
 }
