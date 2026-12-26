@@ -140,6 +140,8 @@ public sealed class App : Application
         });
 
         _core = new MatPixelApp(paths, Version);
+        // The sign-in MatLauncher leaves is for the installed MatPixel.
+        if (!paths.IsSeparate) _ = _core.Connections.TakeHandoverAsync();
         var settings = _core.Settings.Read();
         UseLanguage(settings.Language);
         UseTheme(settings.Theme);

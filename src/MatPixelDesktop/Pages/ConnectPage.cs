@@ -18,7 +18,7 @@ internal sealed class ConnectPage : Page
     private CancellationTokenSource? _connecting;
 
     /// <param name="address">Of a connection that is there already: then it begins at once.</param>
-    public ConnectPage(MainWindow window, string kind, string? address) : base(window, F("{0} verbinden", "Connect {0}", ConnectionsPage.NameOf(kind)), kind switch
+    public ConnectPage(MainWindow window, string kind, string? address) : base(window, kind == ConnectionKind.Server ? T("Server verbinden", "Connect a server") : F("{0} verbinden", "Connect {0}", ConnectionsPage.NameOf(kind)), kind switch
     {
         ConnectionKind.Cloud => T("Deine Bilder und Einstellungen auf jedem Computer.", "Your pictures and settings on every computer."),
         ConnectionKind.Photo => T("Bearbeite die Fotos aus deinem MatPhoto.", "Edit the photos of your MatPhoto."),
@@ -43,7 +43,7 @@ internal sealed class ConnectPage : Page
     }
 
     /// <summary>For tests.</summary>
-    public string Address { set => _address.Text = value; }
+    public string Address { get => _address.Text ?? ""; set => _address.Text = value; }
     /// <summary>What is wrong with the address; for tests.</summary>
     public string? Error => _field.Error;
 

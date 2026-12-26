@@ -18,6 +18,69 @@ public sealed class ConnectionWindowTests
 
     [Theory]
     [InlineData("de"), InlineData("en")]
+    public async Task MatCloud_and_MatPhoto_are_on_the_start_page(string language)
+    {
+        await using var app = new TestApp();
+        await using var cloud = new FakeCloud();
+        await using var photos = new FakePhoto();
+        await using var server = new FakePixel();
+        var before = Ui.OpenExternal;
+        await InWindowAsync(async () =>
+        {
+            Ui.OpenExternal = _ => { };
+            App.UseLanguage(language);
+            string Say(string german, string english) => language == "de" ? german : english;
+            FakeBrowser.Last = null;
+            Browsers.Make = options => new FakeBrowser(options);
+            var core = app.Core;
+            App.UseTheme("light");
+            using var updater = new Updater(core);
+            var window = new MainWindow(core, updater);
+            window.Show();
+            window.ShowConnect(ConnectionKind.Cloud);
+            var page = Assert.IsType<ConnectPage>(window.Current);
+            Assert.Equal("https://matcloud.info", page.Address);
+            await Shot(window, language, "30-connect-cloud");
+            page.Address = cloud.Address.ToString();
+            page.Connect();
+            await Until(() => window.Current is ConnectionsPage);
+            window.ShowConnect(ConnectionKind.Photo);
+            page = Assert.IsType<ConnectPage>(window.Current);
+            await Shot(window, language, "31-connect-photo");
+            page.Address = photos.Address.ToString();
+            page.Connect();
+            await Until(() => window.Current is ConnectionsPage && core.Connections.All.Count == 2);
+            // There is one MatCloud, and any number of the others.
+            var list = Assert.IsType<ConnectionsPage>(window.Current);
+            Assert.Equal(["Server", "MatPhoto", Say("NAS oder Ordner", "NAS or folder")], list.Choices().OfType<MenuItem>().Select(item => item.Header));
+            // Connected on another computer: here it waits for the sign-in.
+            cloud.Put("connections", Core.Places.PlaceAddress.IdOf("server", "https://pixel.example.com"), """{"kind":"server","address":"https://pixel.example.com","name":"pixel.example.com"}""", DateTimeOffset.UtcNow);
+            await Until(() => Pills(window).Contains(Say("Neu verbinden", "Connect again")));
+            list.Say(null);
+            await Shot(window, language, "32-connections-all");
+
+            window.ShowPlace(MainWindow.Place.Start);
+            await Until(() => Tiles(window).Count == 6);
+            Assert.Equal(["MatCloud", photos.Name, "pixel.example.com"], Tiles(window).Skip(3).Select(tile => tile.TileName));
+            await Until(() => Texts(window).Contains("lena@example.com") && Texts(window).Contains("Lena"));
+            await Shot(window, language, "33-start-with-places");
+            window.UseTheme("dark");
+            await Shot(window, language, "33-start-with-places-dark");
+            window.UseTheme("light");
+            WindowTests.Press(Tiles(window)[5]);
+            Assert.IsType<ConnectPage>(window.Current);
+            window.ShowPlace(MainWindow.Place.Start);
+            WindowTests.Press(Tiles(window)[4]);
+            await Until(() => window.IsEditing && FakeBrowser.Last?.Page is not null);
+            Assert.Equal(core.Connections.All[1].Connection.Id, (await FakeBrowser.Last!.Page!.EventAsync("browse")).GetProperty("place").GetString());
+            window.Quit();
+            await Until(() => !window.IsVisible);
+        });
+        Ui.OpenExternal = before;
+    }
+
+    [Theory]
+    [InlineData("de"), InlineData("en")]
     public async Task A_server_and_a_folder_from_the_first_to_the_last_step(string language)
     {
         await using var app = new TestApp();

@@ -8,17 +8,18 @@ using Avalonia.Platform.Storage;
 using MatDesktop;
 using MatPixelDesktop.Controls;
 using MatPixelDesktop.Core.Models;
+using MatPixelDesktop.Core.Places;
 using MatPixelDesktop.Core.Storage;
 
 namespace MatPixelDesktop.Pages;
 
-/// <summary>What to begin with: a new picture, a file, the clipboard, the last pictures and the newest of the connected folders.</summary>
+/// <summary>What to begin with: a new picture, a file, the clipboard, the last pictures, the connections and the newest of the connected folders.</summary>
 internal sealed class StartPage : Page
 {
     private const int Recent = 12, Newest = 8;
-    private readonly TilePanel _recent = new();
-    private readonly StackPanel _recentPart, _folders = new() { Spacing = 30 };
-    private string _shown = "";
+    private readonly TilePanel _recent = new(), _places = new() { MinTileWidth = 220 };
+    private readonly StackPanel _recentPart, _placePart, _folders = new() { Spacing = 30 };
+    private string _shown = "", _shownPlaces = "";
 
     public StartPage(MainWindow window) : base(window, T("Womit möchtest du beginnen?", "What do you want to begin with?"))
     {
@@ -29,6 +30,8 @@ internal sealed class StartPage : Page
         beginnings.Children.Add(Beginning("paste", T("Aus der Zwischenablage", "From the clipboard"), control + "V", () => _ = Window.PasteAsync()));
         _recentPart = Part(T("Zuletzt verwendet", "Recently used"), Ui.Link(T("Liste leeren", "Clear the list"), window.Core.Files.LeaveAll), _recent);
         _recentPart.IsVisible = false;
+        _placePart = Part(T("Verbindungen", "Connections"), Ui.Link(T("Verwalten", "Manage"), () => window.ShowPlace(MainWindow.Place.Connections)), _places);
+        _placePart.IsVisible = false;
         // The tiles scroll up to the edges of the window: the room the page leaves there lies inside. (A negative margin does not do it, the body of a page is cut at its edges.)
         var edge = Frame.Padding;
         Frame.Padding = new Thickness(edge.Left, edge.Top, 0, 0);
@@ -36,7 +39,7 @@ internal sealed class StartPage : Page
         Frame.Body = new ScrollViewer
         {
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Content = new StackPanel { Spacing = 30, Margin = new Thickness(2, 2, edge.Right, edge.Bottom), Children = { beginnings, _recentPart, _folders } }
+            Content = new StackPanel { Spacing = 30, Margin = new Thickness(2, 2, edge.Right, edge.Bottom), Children = { beginnings, _recentPart, _placePart, _folders } }
         };
         DragDrop.SetAllowDrop(this, true);
         Background = Brushes.Transparent;
@@ -74,6 +77,15 @@ internal sealed class StartPage : Page
             _recent.Children.Clear();
             _recent.Children.AddRange(recent.Select(TileOf));
         }
+        var places = Window.Core.Connections.All;
+        now = string.Join('\n', places.Select(place => $"{place.Connection.Id} {place.Name} {place.State} {place.Connection.Account}")) + isGerman;
+        if (now != _shownPlaces)
+        {
+            _shownPlaces = now;
+            _placePart.IsVisible = places.Count > 0;
+            _places.Children.Clear();
+            _places.Children.AddRange(places.Select(TileOf));
+        }
         var folders = Window.Core.Folders;
         var parts = _folders.Children.OfType<FolderPart>().ToList();
         if (!parts.Select(part => part.Folder).SequenceEqual(folders))
@@ -82,6 +94,24 @@ internal sealed class StartPage : Page
             _folders.Children.AddRange(parts = [.. folders.Select(folder => new FolderPart(this, folder))]);
         }
         foreach (var part in parts) _ = part.FillAsync();
+    }
+
+    /// <summary>A connection: a click shows its pictures in the Open dialog of the editor.</summary>
+    private Tile TileOf(PlaceStatus place)
+    {
+        var connection = place.Connection;
+        var isUsable = place.State != PlaceState.SignIn;
+        var detail = place.State switch
+        {
+            PlaceState.SignIn => T("Neu verbinden", "Connect again"),
+            PlaceState.Away => T("Nicht erreichbar", "Not reachable"),
+            _ => connection.Account.Length > 0 ? connection.Account : ConnectionsPage.NameOf(connection.Kind)
+        };
+        return Beginning(ConnectionsPage.IconOf(connection.Kind), place.Name, detail, () =>
+        {
+            if (isUsable) _ = Window.BrowseAsync(connection.Id);
+            else Window.ShowConnect(connection.Kind, connection.Address);
+        });
     }
 
     /// <summary>One of the last pictures; its small picture is the one the editor has made, else one of the file or the place.</summary>
