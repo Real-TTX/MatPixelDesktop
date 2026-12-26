@@ -258,9 +258,11 @@ public sealed class SideTests
             await Shot(window, language, "35-side-dark");
             var tabs = side.GetVisualDescendants().OfType<TabControl>().Single();
             tabs.SelectedIndex = 1;
-            await Until(() => side.GetVisualDescendants().OfType<HistoryList>().Any());
+            // The rows are there with the first layout, not with the list.
+            List<Button> Steps() => [.. side.GetVisualDescendants().OfType<HistoryList>().SelectMany(list => list.GetVisualDescendants().OfType<Button>()).Where(button => button.Content is MatIconLabel)];
+            await Until(() => Steps().Count == 17);
             await Shot(window, language, "36-side-history-dark");
-            var steps = side.GetVisualDescendants().OfType<HistoryList>().Single().GetVisualDescendants().OfType<Button>().Where(button => button.Content is MatIconLabel).ToList();
+            var steps = Steps();
             Assert.Equal((17, 0.45, 1.0), (steps.Count, steps[16].Opacity, steps[15].Opacity));
             Press(steps[2]);
             Assert.Equal((2, ++n), ((await LastAsync(page, "step", _ => true)).GetProperty("index").GetInt32(), page.Events.Last(item => item.Name == "step").Data.GetProperty("n").GetInt32()));

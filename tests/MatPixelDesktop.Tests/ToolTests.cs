@@ -79,10 +79,10 @@ public sealed class ToolTests
         Assert.True(orders.Take(At(3)));
         isThere = true;
         orders.Forget();
-        orders.ShowPanel("layers");
+        orders.Choose("clone");
         orders.Press("clone", "source");
         orders.ShowColour("back");
-        Assert.Equal(["""panel{"id":"layers","n":1}""", """set{"tool":"clone","key":"source","n":2}""", """colour{"id":"back","n":3}"""], sent[^3..]);
+        Assert.Equal(["""tool{"id":"clone","n":1}""", """set{"tool":"clone","key":"source","n":2}""", """colour{"id":"back","n":3}"""], sent[^3..]);
 
         static ToolState At(int n) => new(n, "brush", new Dictionary<string, JsonElement>(), [], [], "", [], [], false);
     }

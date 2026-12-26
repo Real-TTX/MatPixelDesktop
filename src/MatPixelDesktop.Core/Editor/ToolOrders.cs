@@ -46,7 +46,6 @@ public sealed class ToolOrders(Func<string, object, bool> tell, TimeProvider? cl
 
     public void ShowColour(string id) => Send("colour", n => new { id, n });
 
-    public void ShowPanel(string id) => Send("panel", n => new { id, n });
 
     /// <summary>The page has said how things are.</summary>
     /// <returns>False when that is older than what somebody has done since.</returns>
