@@ -51,19 +51,18 @@ internal sealed class WebKitBrowser(BrowserOptions options) : NativeControlHost,
         return Task.CompletedTask;
     }
 
-    /// <summary>For tests/RealWindow. False when this WebKit has no such call.</summary>
-    internal bool CrashPage()
-    {
-        if (!Knows(_view, "_killWebContentProcess")) return false;
-        Send(_view, Selector("_killWebContentProcess"));
-        return true;
-    }
+    /// <summary>For tests/RealWindow: the process of the page, 0 when this WebKit does not tell.</summary>
+    internal int PageProcess => Knows(_view, "_webProcessIdentifier") ? (int)Send(_view, Selector("_webProcessIdentifier")) : 0;
 
     protected override IPlatformHandle CreateNativeControlCore(IPlatformHandle parent)
     {
         Load("/System/Library/Frameworks/WebKit.framework/WebKit");
         _only = this;
         var configuration = Send(Send(Class("WKWebViewConfiguration"), Selector("alloc")), Selector("init"));
+        // The start page may lie over the editor for hours, and it still has to hear a file that comes in and the end (WKInactiveSchedulingPolicyNone).
+        const int NeverPaused = 2;
+        var preferences = Send(configuration, Selector("preferences"));
+        if (Knows(preferences, "setInactiveSchedulingPolicy:")) Send(preferences, Selector("setInactiveSchedulingPolicy:"), NeverPaused);
         if (options.IsSeparate && Knows(Class("WKWebsiteDataStore"), "dataStoreForIdentifier:"))
         {
             var id = new Guid(MD5.HashData(Encoding.UTF8.GetBytes(options.DataFolder))).ToString();

@@ -139,6 +139,8 @@ internal sealed class MainWindow : MatWindow
     {
         _pictureName.Text = _state.Name;
         Title = IsEditing && _state.Name.Length > 0 ? $"{_state.Name} – {App.ProductName}" : App.ProductName;
+        // AppKit lays its title bar out again for a new title or height and puts the traffic lights back.
+        if (OperatingSystem.IsMacOS()) DispatcherTimer.RunOnce(() => UseOwnTitleBar(_bar.Height), TimeSpan.FromMilliseconds(100));
     }
 
     public void ShowInfo() => new MatInfoWindow(new MatInfo("MatPixel Desktop", App.Version, App.Channel, MatState.Custom(T("Auf diesem Computer", "On this computer"), "--mat-success", MatStateMark.None),
