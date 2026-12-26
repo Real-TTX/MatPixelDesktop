@@ -1,0 +1,102 @@
+{
+  "menus": [
+    { "id": "file", "text": "File", "items": [
+      {"id":"new","text":"New picture","icon":"file-new","key":"ctrl+n","keys":"Ctrl+N"},
+      {"id":"open","text":"Open picture","icon":"folder-open","key":"ctrl+o","keys":"Ctrl+O"},
+      {"line":true},
+      {"id":"save","text":"Save","icon":"save","key":"ctrl+s","keys":"Ctrl+S"},
+      {"id":"saveAs","text":"Save as …","icon":"save-as","key":"ctrl+shift+s","keys":"Ctrl+Shift+S"},
+      {"line":true},
+      {"id":"export","text":"Export picture","icon":"image-down","key":"ctrl+e","keys":"Ctrl+E"},
+      {"line":true},
+      {"id":"close","text":"Close picture","icon":"x","key":"ctrl+w","keys":"Ctrl+W"},
+      {"line":true},
+      {"id":"home","text":"Start page","icon":"home","key":null,"keys":null},
+      {"id":"settings","text":"Settings","icon":"settings","key":null,"keys":null}
+    ] },
+    { "id": "edit", "text": "Edit", "items": [
+      {"id":"undo","text":"Undo","icon":"undo","key":"ctrl+z","keys":"Ctrl+Z"},
+      {"id":"redo","text":"Redo","icon":"redo","key":"ctrl+y","keys":"Ctrl+Y"},
+      {"line":true},
+      {"id":"cut","text":"Cut","icon":"cut","key":"ctrl+x","keys":"Ctrl+X"},
+      {"id":"copy","text":"Copy","icon":"copy","key":"ctrl+c","keys":"Ctrl+C"},
+      {"id":"copyMerged","text":"Copy all layers","icon":"layers","key":"ctrl+shift+c","keys":"Ctrl+Shift+C"},
+      {"id":"paste","text":"Paste","icon":"paste","key":"ctrl+v","keys":"Ctrl+V"},
+      {"id":"clear","text":"Delete contents","icon":"trash","key":"delete","keys":"Del"},
+      {"id":"fillFore","text":"Fill with colour","icon":"fill","key":"backspace","keys":"Backspace"},
+      {"line":true},
+      {"id":"rename","text":"Rename picture","icon":"edit","key":"f2","keys":"F2"}
+    ] },
+    { "id": "selection", "text": "Selection", "items": [
+      {"id":"selectAll","text":"Select all","icon":"square-dashed","key":"ctrl+a","keys":"Ctrl+A"},
+      {"id":"deselect","text":"Deselect","icon":"deselect","key":"ctrl+d","keys":"Ctrl+D"},
+      {"id":"invertSelection","text":"Invert selection","icon":"contrast","key":"ctrl+i","keys":"Ctrl+I"},
+      {"id":"feather","text":"Soft edge …","icon":"feather","key":null,"keys":null},
+      {"id":"selectContent","text":"Select contents","icon":"scan","key":null,"keys":null},
+      {"line":true},
+      {"id":"toLayer","text":"New layer from selection","icon":"copy-plus","key":"ctrl+j","keys":"Ctrl+J"},
+      {"id":"cropSelection","text":"Crop to selection","icon":"crop","key":"ctrl+shift+x","keys":"Ctrl+Shift+X"}
+    ] },
+    { "id": "picture", "text": "Image", "items": [
+      {"id":"imageSize","text":"Image size …","icon":"scaling","key":"ctrl+r","keys":"Ctrl+R"},
+      {"id":"canvasSize","text":"Canvas size …","icon":"expand","key":"ctrl+shift+r","keys":"Ctrl+Shift+R"},
+      {"line":true},
+      {"id":"turnRight","text":"Rotate right","icon":"rotate-cw","key":null,"keys":null},
+      {"id":"turnLeft","text":"Rotate left","icon":"rotate-ccw","key":null,"keys":null},
+      {"id":"turnHalf","text":"Rotate by 180°","icon":"refresh","key":null,"keys":null},
+      {"id":"flipH","text":"Flip horizontally","icon":"flip-h","key":null,"keys":null},
+      {"id":"flipV","text":"Flip vertically","icon":"flip-v","key":null,"keys":null},
+      {"line":true},
+      {"id":"flatten","text":"Flatten to one layer","icon":"merge","key":"ctrl+shift+f","keys":"Ctrl+Shift+F"}
+    ] },
+    { "id": "layer", "text": "Layer", "items": [
+      {"id":"addLayer","text":"New layer","icon":"plus","key":"ctrl+shift+n","keys":"Ctrl+Shift+N"},
+      {"id":"addImage","text":"Add a picture as a layer","icon":"image-plus","key":null,"keys":null},
+      {"id":"addFill","text":"Add fill layer","icon":"fill","key":null,"keys":null},
+      {"id":"duplicateLayer","text":"Duplicate layer","icon":"copy-plus","key":"ctrl+shift+d","keys":"Ctrl+Shift+D"},
+      {"id":"mergeLayer","text":"Merge with the layer below","icon":"merge","key":"ctrl+m","keys":"Ctrl+M"},
+      {"id":"toPixels","text":"Convert to pixels","icon":"grid","key":null,"keys":null},
+      {"line":true},
+      {"id":"effects","text":"Effects","icon":"sparkles","key":null,"keys":null},
+      {"line":true},
+      {"id":"addMask","text":"Add mask","icon":"mask","key":null,"keys":null},
+      {"id":"switchMask","text":"Use mask","icon":"eye","key":null,"keys":null},
+      {"id":"invertMask","text":"Invert mask","icon":"contrast","key":null,"keys":null},
+      {"id":"removeMask","text":"Remove mask","icon":"trash","key":null,"keys":null},
+      {"line":true},
+      {"id":"lockLayer","text":"Lock","icon":"lock","key":null,"keys":null},
+      {"line":true},
+      {"id":"groupLayer","text":"Group","icon":"folder-plus","key":"ctrl+g","keys":"Ctrl+G"},
+      {"id":"ungroup","text":"Ungroup","icon":"ungroup","key":"ctrl+shift+g","keys":"Ctrl+Shift+G"},
+      {"id":"layerUp","text":"Move up","icon":"arrow-up","key":null,"keys":null},
+      {"id":"layerDown","text":"Move down","icon":"arrow-down","key":null,"keys":null},
+      {"line":true},
+      {"id":"removeLayer","text":"Delete layer","icon":"trash","key":"ctrl+shift+delete","keys":"Ctrl+Shift+Del"}
+    ] },
+    { "id": "adjust", "text": "Adjustments", "items": [
+      {"id":"adjustLight","text":"Brightness and contrast","icon":"sun","key":null,"keys":null},
+      {"id":"adjustLevels","text":"Levels","icon":"levels","key":null,"keys":null},
+      {"id":"adjustCurves","text":"Curves","icon":"spline","key":null,"keys":null},
+      {"id":"adjustColour","text":"Hue and saturation","icon":"droplets","key":null,"keys":null},
+      {"id":"adjustMono","text":"Black and white","icon":"contrast","key":null,"keys":null}
+    ] },
+    { "id": "filter", "text": "Filters", "items": [
+      {"id":"blur","text":"Blur","icon":"droplet","key":null,"keys":null},
+      {"id":"sharpen","text":"Sharpen","icon":"triangle","key":null,"keys":null},
+      {"id":"pixelate","text":"Pixelate","icon":"grid","key":null,"keys":null},
+      {"id":"noise","text":"Noise","icon":"noise","key":null,"keys":null}
+    ] },
+    { "id": "view", "text": "View", "items": [
+      {"id":"fit","text":"Fit into the window","icon":"fit","key":"ctrl+b","keys":"Ctrl+B"},
+      {"id":"actual","text":"Actual size","icon":"maximize","key":"ctrl+0","keys":"Ctrl+0"},
+      {"id":"zoomIn","text":"Zoom in","icon":"plus","key":"ctrl++","keys":"Ctrl++"},
+      {"id":"zoomOut","text":"Zoom out","icon":"minus","key":"ctrl+-","keys":"Ctrl+−"},
+      {"line":true},
+      {"id":"panels","text":"Hide the panels","icon":"eye-off","key":"tab","keys":"Tab"},
+      {"id":"shortcuts","text":"Keyboard shortcuts","icon":"keyboard","key":"f1","keys":"F1"},
+      {"line":true},
+      {"id":"about","text":"About MatPixel","icon":"info","key":null,"keys":null}
+    ] }
+  ],
+  "keys": {"ctrl+n":"new","alt+n":"new","ctrl+o":"open","ctrl+s":"save","ctrl+shift+s":"saveAs","ctrl+e":"export","f2":"rename","ctrl+w":"close","ctrl+z":"undo","ctrl+y":"redo","ctrl+shift+z":"redo","ctrl+x":"cut","ctrl+c":"copy","ctrl+shift+c":"copyMerged","ctrl+v":"paste","delete":"clear","backspace":"fillFore","enter":"apply","escape":"cancel","ctrl+a":"selectAll","ctrl+d":"deselect","ctrl+i":"invertSelection","ctrl+j":"toLayer","ctrl+shift+x":"cropSelection","ctrl+r":"imageSize","ctrl+shift+r":"canvasSize","ctrl+shift+f":"flatten","m":"move","s":"select","c":"crop","b":"brush","e":"eraser","l":"clone","f":"fill","g":"gradient","t":"text","o":"shape","k":"pipette","h":"hand","[":"smaller","]":"larger","x":"swap","arrowleft":"nudge","shift+arrowleft":"nudge","arrowright":"nudge","shift+arrowright":"nudge","arrowup":"nudge","shift+arrowup":"nudge","arrowdown":"nudge","shift+arrowdown":"nudge","ctrl+shift+n":"addLayer","alt+shift+n":"addLayer","ctrl+shift+d":"duplicateLayer","ctrl+m":"mergeLayer","ctrl+shift+delete":"removeLayer","ctrl+g":"groupLayer","ctrl+shift+g":"ungroup","ctrl++":"zoomIn","ctrl+=":"zoomIn","ctrl+-":"zoomOut","ctrl+0":"actual","ctrl+b":"fit","tab":"panels","f1":"shortcuts"}
+}

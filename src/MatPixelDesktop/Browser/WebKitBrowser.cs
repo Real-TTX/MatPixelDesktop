@@ -20,6 +20,7 @@ internal sealed class WebKitBrowser(BrowserOptions options) : NativeControlHost,
     public event Action? Crashed;
     /// <summary>WebKit ends a page by itself that uses too much; it never tells of one that only takes long.</summary>
     public event Action? Stuck { add { } remove { } }
+    public Func<char?, bool>? OpensMenu { get; set; }
 
     public async Task StartAsync()
     {
@@ -40,6 +41,9 @@ internal sealed class WebKitBrowser(BrowserOptions options) : NativeControlHost,
         var window = _view == IntPtr.Zero ? IntPtr.Zero : Send(_view, Selector("window"));
         if (window != IntPtr.Zero) Send(window, Selector("makeFirstResponder:"), _view);
     }
+
+    /// <summary>The menus of a Mac take no keys from the page.</summary>
+    public void GiveFocus() { }
 
     /// <summary>The page follows the look of the window, and that one MatDesktop sets.</summary>
     public void UseTheme(string theme) { }

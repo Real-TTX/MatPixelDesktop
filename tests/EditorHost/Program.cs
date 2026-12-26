@@ -6,6 +6,7 @@ using MatPixelDesktop.Core.Models;
 
 // EditorHost <data folder>: prints the address to enter and one line for everything the editor asks of the program. Ends with its input. The lines it takes:
 //   open <file>|<file> …   new   paste   theme light|dark|system   close       what the program tells the page; an order of MatPhoto (order.mpedit) is a file like the others
+//   run <command>   choose <picture>   shut <picture>                         what somebody chooses in the head of the window
 //   pick <file>|<file> …   save <file>   clipboard <png>                        what the next dialog and the clipboard give
 //   connect server|cloud|photo <address>   disconnect                           the connections: prints CODE <code> <page to allow it>, then CONNECTED <account>
 Console.OutputEncoding = System.Text.Encoding.UTF8;
@@ -33,6 +34,9 @@ async Task RunAsync(string word, string rest)
         case "open": app.Editor.Open(await Task.WhenAll(rest.Split('|').Select(file => app.Files.OpenAsync(file)))); break;
         case "new": app.Editor.New(); break;
         case "paste": app.Editor.Paste(); break;
+        case "run": app.Editor.Run(rest); break;
+        case "choose": app.Editor.Choose(rest); break;
+        case "shut": app.Editor.ClosePicture(rest); break;
         case "theme": app.Editor.Theme = rest; break;
         case "close": Console.WriteLine($"CLOSED {await app.Editor.CloseAsync(TimeSpan.FromSeconds(10))}"); break;
         case "pick": host.ToOpen = rest.Split('|'); break;
@@ -87,5 +91,8 @@ internal sealed class ConsoleHost : IEditorHost
 
     public void Report(EditorState state) => Console.WriteLine("STATE " + JsonSerializer.Serialize(state));
     public void Show(HostPage page) => Console.WriteLine($"SHOW {page}");
+    public void Draw(HeadMenus menus) => Console.WriteLine("MENUS " + JsonSerializer.Serialize(menus));
+    public void Draw(HeadState state) => Console.WriteLine("HEAD " + JsonSerializer.Serialize(state));
+    public void Draw(string picture, byte[] png) => Console.WriteLine($"SMALL {picture} {png.Length}");
     public void Visit(Uri page) => Console.WriteLine($"VISIT {page.AbsoluteUri}");
 }

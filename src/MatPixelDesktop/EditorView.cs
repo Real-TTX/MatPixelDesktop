@@ -19,6 +19,9 @@ internal sealed class EditorView(BrowserOptions options, Func<Uri> address) : Pa
 
     public event Action? Stuck;
 
+    /// <summary><see cref="IBrowser.OpensMenu"/></summary>
+    public Func<char?, bool>? OpensMenu { get; init; }
+
     /// <summary>False when the system has no browser: then a sentence says what to do.</summary>
     public bool HasPage => _browser is not null;
 
@@ -48,6 +51,7 @@ internal sealed class EditorView(BrowserOptions options, Func<Uri> address) : Pa
         browser.UseTheme(_theme);
         browser.Crashed += OnCrashed;
         browser.Stuck += () => Stuck?.Invoke();
+        browser.OpensMenu = OpensMenu;
         browser.Navigate(address());
     }
 
@@ -80,4 +84,6 @@ internal sealed class EditorView(BrowserOptions options, Func<Uri> address) : Pa
     }
 
     public void TakeFocus() => _browser?.TakeFocus();
+
+    public void GiveFocus() => _browser?.GiveFocus();
 }

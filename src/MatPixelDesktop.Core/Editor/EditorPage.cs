@@ -7,7 +7,8 @@ using MatPixelDesktop.Core.Storage;
 namespace MatPixelDesktop.Core.Editor;
 
 /// <summary>What the page is told about this program (docs/HOST.md of MatPixel).</summary>
-public sealed record HostInfo(string Name, string Os, IReadOnlyList<string> Reads, IReadOnlyList<string> Writes)
+/// <param name="Native">The parts of the window this program draws itself: the page leaves them out.</param>
+public sealed record HostInfo(string Name, string Os, IReadOnlyList<string> Reads, IReadOnlyList<string> Writes, IReadOnlyList<string> Native)
 {
     public static string System { get; } = OperatingSystem.IsWindows() ? "windows" : OperatingSystem.IsMacOS() ? "mac" : "linux";
 }

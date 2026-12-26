@@ -91,6 +91,12 @@ public sealed class TestHost : IEditorHost
     public Task WriteClipboardAsync(byte[] png) { Clipboard = png; return Task.CompletedTask; }
     public void Report(EditorState state) => State = state;
     public void Show(HostPage page) => Asked.Add($"show {page}");
+    public HeadMenus? Menus { get; private set; }
+    public HeadState? Head { get; private set; }
+    public Dictionary<string, byte[]> Small { get; } = [];
+    public void Draw(HeadMenus menus) => Menus = menus;
+    public void Draw(HeadState state) => Head = state;
+    public void Draw(string picture, byte[] png) => Small[picture] = png;
     public void Visit(Uri page) => Asked.Add($"visit {page.AbsoluteUri}");
 }
 
@@ -125,7 +131,8 @@ public sealed class TestPage : IDisposable
     }
 
     public Task<HttpResponseMessage> GetAsync(string path) => SendAsync(HttpMethod.Get, path);
-    public Task<HttpResponseMessage> PostAsync(string path, object body) => SendAsync(HttpMethod.Post, path, new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"));
+    public Task<HttpResponseMessage> PostAsync(string path, object body) => PostTextAsync(path, JsonSerializer.Serialize(body));
+    public Task<HttpResponseMessage> PostTextAsync(string path, string json) => SendAsync(HttpMethod.Post, path, new StringContent(json, Encoding.UTF8, "application/json"));
     public Task<HttpResponseMessage> PutAsync(string path, byte[] body, string? stamp = null) => SendAsync(HttpMethod.Put, path, new ByteArrayContent(body), stamp);
 
     public async Task<IReadOnlyList<PictureFile>> OpenAsync() => (await (await PostAsync("/host/open", new { asLayer = false })).Content.ReadFromJsonAsync<List<PictureFile>>())!;

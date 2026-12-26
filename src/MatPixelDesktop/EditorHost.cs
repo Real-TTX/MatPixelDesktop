@@ -24,5 +24,11 @@ internal sealed class EditorHost(MainWindow window) : IEditorHost
 
     public void Show(HostPage page) => Ui.Post(() => window.OnShow(page));
 
+    public void Draw(HeadMenus menus) => Ui.Post(() => window.OnHead(menus));
+
+    public void Draw(HeadState state) => Ui.Post(() => window.OnHead(state));
+
+    public void Draw(string picture, byte[] png) => Ui.Post(() => window.OnSmall(picture, png));
+
     public void Visit(Uri page) => Ui.Post(() => Ui.OpenExternal(page.AbsoluteUri));
 }

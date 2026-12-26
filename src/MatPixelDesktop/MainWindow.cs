@@ -1,11 +1,13 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using MatDesktop;
 using MatPixelDesktop.Browser;
+using MatPixelDesktop.Controls;
 using MatPixelDesktop.Core.Business;
 using MatPixelDesktop.Core.Editor;
 using MatPixelDesktop.Core.Imaging;
@@ -22,7 +24,7 @@ internal sealed class MainWindow : MatWindow
 {
     public enum Place { Start, Editor, Connections, Settings }
 
-    private const double BarHeight = MatTitleBar.DefaultHeight, BarHeightOfEditor = 46;
+    private const double BarHeight = MatTitleBar.DefaultHeight, BarHeightOfEditor = 48;
     /// <summary>How long the editor may take to put its pictures away.</summary>
     internal static TimeSpan CloseTime { get; set; } = TimeSpan.FromSeconds(10);
     /// <summary>After so long the editor has brought back what it can.</summary>
@@ -33,8 +35,8 @@ internal sealed class MainWindow : MatWindow
     private readonly Dictionary<Place, MatNavItem> _items;
     private readonly Dictionary<Place, Page> _kept = [];
     private readonly ContentControl _pageHost = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
-    private readonly TextBlock _pictureName = Ui.Text("", "MatText.Muted", wraps: false);
-    private readonly Control _barOfEditor;
+    private readonly EditorHead _head;
+    private readonly MenuBar _menuBar;
     private readonly EditorView _editor;
     private readonly Task _isReady;
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromMilliseconds(250) };
@@ -70,22 +72,35 @@ internal sealed class MainWindow : MatWindow
         _nav.FoldChanged += (_, isFolded) => core.Settings.Update(settings => settings with { IsMenuFolded = isFolded });
         updater.Changed += () => _nav.UpdateVersion = updater.Found?.Version;
 
-        var back = new Button { Content = new MatIconLabel("home", T("Startseite", "Start page")), VerticalAlignment = VerticalAlignment.Center, Focusable = false }.Themed("MatButton.Ghost");
-        back.Click += (_, _) => ShowPlace(Place.Start);
-        _pictureName.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(_pictureName, 1);
-        _barOfEditor = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 14, VerticalAlignment = VerticalAlignment.Center, Children = { back, _pictureName } };
+        Sprites.Add(core.Web);
+        _head = new EditorHead(() => ShowPlace(Place.Start), id => core.Editor.Run(id), (picture, isClosing) =>
+        {
+            if (isClosing) core.Editor.ClosePicture(picture);
+            else core.Editor.Choose(picture);
+        });
+        _head.Done += GiveKeysBack;
+        _menuBar = new MenuBar(this, () => IsEditing, id => core.Editor.Run(id));
+        // Above the title bar and not in it: its empty parts still move the window.
+        var top = new Panel { Children = { _bar, _head } };
+        // A click up here takes the keys from the page.
+        top.PointerPressed += (_, _) => GiveKeysBack();
+        top.AddHandler(PointerReleasedEvent, (_, _) => GiveKeysBack(), RoutingStrategies.Bubble, handledEventsToo: true);
+        Activated += (_, _) => GiveKeysBack();
 
-        _editor = new EditorView(new BrowserOptions(Path.Combine(core.Paths.DataFolder, "browser"), core.Paths.IsSeparate, core.Web.Folder is not null), () => core.Editor.Address) { IsVisible = false, PageTheme = saved.Theme };
+        _editor = new EditorView(new BrowserOptions(Path.Combine(core.Paths.DataFolder, "browser"), core.Paths.IsSeparate, core.Web.Folder is not null), () => core.Editor.Address) { IsVisible = false, PageTheme = saved.Theme, OpensMenu = OpenMenu };
         // The page that comes knows nothing yet: nobody has closed the pictures.
-        _editor.Reloading += () => _state = new EditorState();
+        _editor.Reloading += () =>
+        {
+            _state = new EditorState();
+            _head.Forget();
+            _menuBar.Show((HeadState?)null);
+        };
         _editor.Stuck += () => _ = AskAboutStuckAsync();
         var content = new Panel { Children = { _pageHost, _editor } }.Use(BackgroundProperty, "Mat.Surface");
         Grid.SetColumn(content, 1);
         var body = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Children = { _nav, content } };
         Grid.SetRow(body, 1);
-        Content = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Children = { _bar, body } };
-        if (OperatingSystem.IsMacOS()) Mac.AddEditMenu(this, () => IsEditing);
+        Content = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Children = { top, body } };
 
         var host = new EditorHost(this);
         _isReady = Task.Run(() => core.StartEditorAsync(host));
@@ -148,17 +163,25 @@ internal sealed class MainWindow : MatWindow
     private void Arrange()
     {
         _bar.Height = IsEditing ? BarHeightOfEditor : BarHeight;
-        _bar.Center = IsEditing ? _barOfEditor : null;
-        _bar.BrandWidth = IsEditing ? 150 : MatNav.OpenWidth;
+        // The logo in the head is a button.
+        _bar.Logo = IsEditing ? null : Ui.Logo;
         UseOwnTitleBar(_bar.Height);
-        (_editor.IsVisible, _pageHost.IsVisible, _nav.IsVisible) = (IsEditing, !IsEditing, !IsEditing);
+        (_editor.IsVisible, _head.IsVisible, _pageHost.IsVisible, _nav.IsVisible) = (IsEditing, IsEditing, !IsEditing, !IsEditing);
+        ArrangeBrand();
         _nav.Select(_items[_place]);
+        _menuBar.Arrange();
         ShowTitle();
+    }
+
+    /// <summary>The menu at the left sets it for itself, also while it is hidden.</summary>
+    private void ArrangeBrand()
+    {
+        if (IsEditing) _bar.IsNameVisible = false;
+        else _nav.ApplyWindowWidth(ClientSize.Width);
     }
 
     private void ShowTitle()
     {
-        _pictureName.Text = _state.Name;
         Title = IsEditing && _state.Name.Length > 0 ? $"{_state.Name} – {App.ProductName}" : App.ProductName;
         // AppKit lays its title bar out again for a new title or height and puts the traffic lights back.
         if (OperatingSystem.IsMacOS()) DispatcherTimer.RunOnce(() => UseOwnTitleBar(_bar.Height), TimeSpan.FromMilliseconds(100));
@@ -281,6 +304,20 @@ internal sealed class MainWindow : MatWindow
         if (IsEditing && _state.Pictures == 0 && !_state.IsBusy) ShowPlace(Place.Start);
     }
 
+    public void OnHead(HeadMenus menus)
+    {
+        _head.Show(menus);
+        _menuBar.Show(menus);
+    }
+
+    public void OnHead(HeadState state)
+    {
+        _head.Show(state);
+        _menuBar.Show(state);
+    }
+
+    public void OnSmall(string picture, byte[] png) => _head.Show(picture, png);
+
     public void OnShow(HostPage page)
     {
         if (page == HostPage.About) ShowInfo();
@@ -373,10 +410,34 @@ internal sealed class MainWindow : MatWindow
 
     // ---------------------------------------------------------------------------------------- keys and the end
 
+    /// <summary>While somebody edits the keys belong to the page, unless a menu is open.</summary>
+    private void GiveKeysBack() => Dispatcher.UIThread.Post(() =>
+    {
+        if (IsEditing && !_isClosed && IsActive && !_head.IsOpen) _editor.TakeFocus();
+    }, DispatcherPriority.Background);
+
+    private bool OpenMenu(char? letter)
+    {
+        if (!_head.HasMenu(letter)) return false;
+        // Later: the browser waits for the answer.
+        Ui.Post(() =>
+        {
+            _editor.GiveFocus();
+            _head.OpenMenu(letter);
+        });
+        return true;
+    }
+
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        // While the editor is shown its page has the keys.
+        // While somebody edits the page has the keys, except for a moment after a click on the title bar.
+        if (IsEditing && !e.Handled && _head is { IsReady: true, Menus: { } menus } && EditorKeys.CommandOf(e, menus.Keys) is { } command)
+        {
+            e.Handled = true;
+            Core.Editor.Run(command);
+            GiveKeysBack();
+        }
         if (e.Handled || IsEditing || !e.KeyModifiers.HasFlag(OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control)) return;
         e.Handled = true;
         switch (e.Key)
@@ -396,6 +457,7 @@ internal sealed class MainWindow : MatWindow
     {
         base.OnSizeChanged(e);
         _nav.ApplyWindowWidth(e.NewSize.Width);
+        ArrangeBrand();
     }
 
     /// <summary>Ends MatPixel, also when closing the window would only hide it.</summary>

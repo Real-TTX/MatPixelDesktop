@@ -105,7 +105,7 @@ jobs:
         run: dotnet test tests/MatPixelDesktop.Tests -c Release --no-build --blame-hang-timeout 3m --logger "console;verbosity=normal"
       - name: The real window with the browser of the system
         run: |
-          caffeinate -d -u -t 120 & # wakes the display: without one the window cannot start
+          caffeinate -d -u -t 180 & # wakes the display: without one the window cannot start
           # WebKit keeps the pictures of the test in the library of the account, under the name of a program without a bundle.
           rm -rf shots; mkdir -p shots/window
           trap 'cp "$RUNNER_TEMP"/real-window/[1-9]*.png shots/window/; rm -rf "$RUNNER_TEMP/real-window" ~/Library/WebKit/MatPixel' EXIT

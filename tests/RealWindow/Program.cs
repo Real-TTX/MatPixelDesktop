@@ -4,15 +4,17 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using MatPixelDesktop;
 using MatPixelDesktop.Browser;
+using MatPixelDesktop.Controls;
 using MatPixelDesktop.Core.Infrastructure;
 using SkiaSharp;
 using static MatPixelDesktop.Browser.ObjectiveC;
 using static Report;
 
 // RealWindow <empty folder for the data and the pictures of the window> [--clipboard]
-// With --clipboard, or in a CI, it also puts a picture on the clipboard: what somebody has copied is lost then.
+// With --clipboard, or in a CI, it also puts a picture on the clipboard and works with keys and the mouse: what somebody has copied is lost then, and nobody may work at the computer.
 var folder = Path.GetFullPath(args.Length > 0 ? args[0] : throw new ArgumentException("RealWindow <empty folder> [--clipboard]"));
 var mayCopy = args.Contains("--clipboard") || Environment.GetEnvironmentVariable("CI") is not null;
 Directory.CreateDirectory(folder);
@@ -22,7 +24,7 @@ MainWindow? window = null;
 var (closing, isClosed) = (new Stopwatch(), false);
 var make = Browsers.Make;
 Browsers.Make = options => browser = make(options);
-using var limit = new Timer(_ => { Console.WriteLine("WRONG: it takes longer than 120 seconds"); Environment.Exit(3); }, null, TimeSpan.FromSeconds(120), Timeout.InfiniteTimeSpan);
+using var limit = new Timer(_ => { Console.WriteLine("WRONG: it takes longer than 180 seconds"); Environment.Exit(3); }, null, TimeSpan.FromSeconds(180), Timeout.InfiniteTimeSpan);
 
 if (OperatingSystem.IsWindows())
 {
@@ -103,6 +105,8 @@ async Task WorkAsync()
     await Task.Delay(1000);
     Picture("2-open");
 
+    await HeadAsync();
+
     // The page crashes: a new one comes by itself, and what was kept is there.
     await AskAsync("window.isOld = 'old'");
     await CrashAsync();
@@ -119,6 +123,7 @@ async Task WorkAsync()
 
     // The start page lies over it; the page still hears that MatPixel ends and may finish first.
     await Until(() => window.Core.Editor.IsListening, "the page listens");
+    await Until(() => Head().IsReady, "the head knows the new page");
     window.ShowPlace(MainWindow.Place.Start);
     await Task.Delay(1500);
     Picture("3-start-again");
@@ -130,6 +135,93 @@ async Task WorkAsync()
     closing.Start();
     window.Quit();
 }
+
+EditorHead Head() => window!.GetVisualDescendants().OfType<EditorHead>().Single();
+
+// The menus and the keys: they are of the window, the picture is of the page.
+async Task HeadAsync()
+{
+    var head = Head();
+    await Until(() => head.IsReady && head.Menus is { Menus.Count: 8 }, "the window has the menus of the editor");
+    Check(await AskAsync("document.querySelectorAll('.mp-head').length") == "0", "and the page none of its own");
+    if (OperatingSystem.IsMacOS()) Check(Hand.MenuBar() is { Count: 9 } bar && bar.Skip(1).SequenceEqual(head.Menus!.Menus.Select(menu => menu.Text)), "they are in the menu bar of the system: " + string.Join(", ", Hand.MenuBar()));
+    window!.Core.Editor.Run("addLayer");
+    window.Core.Editor.Run("addLayer");
+    await Until(async () => await Layers() == 3, "an entry works in the page");
+    if (!mayCopy) return;
+    if (!Hand.HasKeys)
+    {
+        Console.WriteLine("not checked: the keys, because the screen is locked");
+        return;
+    }
+
+    // The keys belong to the page, also after a click on the title bar, and one press is one step.
+    await AskAsync("matpixel.setTool('hand')");
+    await Hand.KeyAsync("b");
+    await Until(async () => await Tool() == "brush", "a key reaches the page");
+    await Hand.KeyAsync("z", Hand.With.Main);
+    await Task.Delay(400);
+    Check(await Layers() == 2, $"undo by a key takes back one step ({await Layers()} layers)");
+    await Hand.KeyAsync("v", Hand.With.Main);
+    await Until(async () => await Layers() == 3, "the picture on the clipboard comes in by a key");
+    await Task.Delay(400);
+    Check(await Layers() == 3, "and only once");
+    await Hand.KeyAsync("n", Hand.With.Main);
+    await Until(async () => await Dialogs() == 1, "a browser would keep this key for itself");
+    await Until(() => !head.IsReady, "the menus wait for the answer");
+    await Hand.KeyAsync("escape");
+    await Until(async () => await Dialogs() == 0, "the question is gone");
+    await Until(() => head.IsReady, "the menus are back");
+
+    // In a field the same keys mean the text, and none of them reaches the picture.
+    await AskAsync("matpixel.setTool('shape')");
+    await AskAsync("(() => { const field = [...document.querySelectorAll('.mp-bar--options input[type=number]')].find((one) => one.offsetParent); field.id = 'field'; field.focus(); field.value = '37'; return 'there'; })()");
+    await Task.Delay(300);
+    await Hand.KeyAsync("a", Hand.With.Main);
+    await Hand.KeyAsync("c", Hand.With.Main);
+    await Hand.KeyAsync("j", Hand.With.Main);
+    await Task.Delay(400);
+    Check(await AskAsync("await navigator.clipboard.readText().catch((e) => e.name)") is "37" or "NotAllowedError", "copying in a field copies its text");
+    Check(await Layers() == 3, "and leaves the picture alone");
+    await AskAsync("document.activeElement.blur()");
+    if (OperatingSystem.IsWindows()) await WindowsHeadAsync(head);
+    await AskAsync("matpixel.setTool('hand')");
+    await Hand.KeyAsync("b");
+    await Until(async () => await Tool() == "brush", "in the end the page has the keys");
+}
+
+// What only a window of Windows has: menus that open above the page.
+async Task WindowsHeadAsync(EditorHead head)
+{
+    var menu = head.GetVisualDescendants().OfType<Menu>().Single();
+    var tops = menu.Items.OfType<MenuItem>().ToList();
+    await Hand.ClickAsync(head, new Avalonia.Point(head.Bounds.Width * 0.45, 4));
+    await AskAsync("matpixel.setTool('hand')");
+    await Hand.KeyAsync("e");
+    await Until(async () => await Tool() == "eraser", "after a click on the title bar the page still has the keys");
+    await Hand.KeyAsync($"{tops[3].Tag}", Hand.With.Alt);
+    await Until(() => tops[3].IsSubMenuOpen, "Alt and a letter open a menu");
+    await Task.Delay(300);
+    Screen("2-menu");
+    await Hand.KeyAsync("enter");
+    await Until(async () => await Dialogs() == 1, "and Enter chooses its first entry");
+    await Hand.KeyAsync("escape");
+    await Until(async () => await Dialogs() == 0, "the page has the keys again");
+    await Until(() => head.IsReady, "the menus are back");
+    await Hand.KeyAsync("f10");
+    await Until(() => tops[0].IsSubMenuOpen, "F10 opens the first one");
+    await Hand.KeyAsync("escape");
+    await Hand.KeyAsync("escape");
+    await Until(() => !head.IsOpen, "Escape closes it");
+    await Hand.ClickAsync(tops[1]);
+    await Until(() => tops[1].IsSubMenuOpen, "a click opens a menu above the page");
+    await Hand.ClickAsync(browser!.Control);
+    await Until(() => !head.IsOpen, "a click into the page closes it");
+}
+
+async Task<int> Layers() => int.TryParse(await AskAsync("matpixel.doc.layers.length"), out var count) ? count : -1;
+async Task<string> Tool() => await AskAsync("matpixel.tool");
+async Task<int> Dialogs() => int.TryParse(await AskAsync("document.querySelectorAll('dialog[open]').length"), out var count) ? count : -1;
 
 // Runs an expression in the page. It answers over the service, because WKWebView would need a block for it.
 async Task<string> AskAsync(string expression)
@@ -163,6 +255,7 @@ async Task CrashAsync()
 }
 
 void Picture(string name) => Shot.Take(window!, Path.Combine(folder, name + ".png"));
+void Screen(string name) => Shot.TakeScreen(window!, Path.Combine(folder, name + ".png"));
 
 internal static class Report
 {
@@ -196,6 +289,26 @@ internal static partial class Shot
         else if (OperatingSystem.IsWindows()) TakeOnWindows(handle, (int)(window.Bounds.Width * window.RenderScaling), (int)(window.Bounds.Height * window.RenderScaling), file);
     }
 
+    /// <summary>The place of the window on the screen, with what lies above it: a menu is a window of its own.</summary>
+    public static void TakeScreen(Window window, string file)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var (width, height) = ((int)(window.Bounds.Width * window.RenderScaling), (int)(window.Bounds.Height * window.RenderScaling));
+        using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Opaque));
+        var (screen, memory) = (GetDC(IntPtr.Zero), CreateCompatibleDC(IntPtr.Zero));
+        var picture = CreateCompatibleBitmap(screen, width, height);
+        var before = SelectObject(memory, picture);
+        BitBlt(memory, 0, 0, width, height, screen, window.Position.X, window.Position.Y, 0x40CC0020);
+        SelectObject(memory, before);
+        int[] head = [40, width, -height, 1 | 32 << 16, 0, 0, 0, 0, 0, 0];
+        GetDIBits(memory, picture, 0, height, bitmap.GetPixels(), head, 0);
+        DeleteObject(picture);
+        DeleteDC(memory);
+        ReleaseDC(IntPtr.Zero, screen);
+        using var png = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+        File.WriteAllBytes(file, png.ToArray());
+    }
+
     private static void TakeOnMac(IntPtr window, string file)
     {
         var image = CGWindowListCreateImage(new Rectangle(double.PositiveInfinity, double.PositiveInfinity, 0, 0), 8, (uint)Send(window, Selector("windowNumber")), 1);
@@ -225,6 +338,7 @@ internal static partial class Shot
     [DllImport("user32.dll")] private static extern IntPtr GetDC(IntPtr window);
     [DllImport("user32.dll")] private static extern int ReleaseDC(IntPtr window, IntPtr context);
     [DllImport("user32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static extern bool PrintWindow(IntPtr window, IntPtr context, uint flags);
+    [DllImport("gdi32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static extern bool BitBlt(IntPtr target, int x, int y, int width, int height, IntPtr source, int fromX, int fromY, uint how);
     [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleDC(IntPtr context);
     [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleBitmap(IntPtr context, int width, int height);
     [DllImport("gdi32.dll")] private static extern IntPtr SelectObject(IntPtr context, IntPtr thing);

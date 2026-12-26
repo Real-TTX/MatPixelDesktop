@@ -30,6 +30,7 @@ internal sealed class WebView2Browser : NativeControlHost, IBrowser
     public Control Control => this;
     public event Action? Crashed;
     public event Action? Stuck;
+    public Func<char?, bool>? OpensMenu { get; set; }
 
     public async Task StartAsync()
     {
@@ -66,11 +67,23 @@ internal sealed class WebView2Browser : NativeControlHost, IBrowser
         // Only the page of this program is ever in here.
         core.PermissionRequested += (_, e) => e.State = e.PermissionKind == CoreWebView2PermissionKind.ClipboardRead ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
         core.ProcessFailed += (_, e) => Ui.Post(() => OnFailed(e.ProcessFailedKind));
+        _controller.AcceleratorKeyPressed += OnAcceleratorKey;
         UseTheme(_theme);
         UseColours();
         Fit();
         // Also while the start page lies over it: the editor may still be keeping its pictures.
         _controller.IsVisible = true;
+    }
+
+    /// <summary>Alt with a letter and F10 belong to the menus of a window; the page has the keys, so it is asked here. With Ctrl it is AltGr, which writes characters.</summary>
+    private void OnAcceleratorKey(object? sender, CoreWebView2AcceleratorKeyPressedEventArgs e)
+    {
+        const uint F10 = 0x79;
+        const int Shift = 0x10, Control = 0x11;
+        if (e.KeyEventKind != CoreWebView2KeyEventKind.SystemKeyDown || GetKeyState(Control) < 0 || GetKeyState(Shift) < 0) return;
+        char? letter = e.VirtualKey is >= 'A' and <= 'Z' ? (char)e.VirtualKey : null;
+        if ((letter is null && e.VirtualKey != F10) || OpensMenu?.Invoke(letter) != true) return;
+        e.Handled = true;
     }
 
     /// <summary>The pictures wait in the browser's own store: the editor brings them back as soon as there is a page again.</summary>
@@ -113,6 +126,11 @@ internal sealed class WebView2Browser : NativeControlHost, IBrowser
     }
 
     public void TakeFocus() => _controller?.MoveFocus(CoreWebView2MoveFocusReason.Programmatic);
+
+    public void GiveFocus()
+    {
+        if (_topLevel?.TryGetPlatformHandle() is { } handle) SetFocus(handle.Handle);
+    }
 
     public void UseTheme(string theme)
     {
@@ -183,5 +201,11 @@ internal sealed class WebView2Browser : NativeControlHost, IBrowser
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool DestroyWindow(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern short GetKeyState(int key);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SetFocus(IntPtr hwnd);
 }
 #endif

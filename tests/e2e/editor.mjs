@@ -35,6 +35,27 @@ try {
   check((await page.evaluate(() => navigator.serviceWorker?.getRegistrations().then((all) => all.length) ?? 0)) === 0, 'no service worker');
   await shot('1-editor');
 
+  // ---- the head, which the window draws ----------------------------------------------------------------------------------------------
+  const heads = () => program.lines.filter((line) => line.startsWith('HEAD ')).map((line) => JSON.parse(line.slice(5)));
+  const head = (isSo, what) => program.has(() => heads().at(-1) && isSo(heads().at(-1))).then((is) => check(is, what));
+  const menus = JSON.parse(await program.line('MENUS'));
+  check(menus.Menus.length === 8 && menus.Keys['ctrl+z'] === 'undo', 'the program knows the menus and the keys');
+  check((await page.locator('.mp-head').count()) === 0, 'and the page has no header of its own');
+  await head((now) => now.Off.includes('save') && now.Pictures.length === 0, 'there is nothing to save yet');
+  program.say('run new');
+  await page.waitForSelector('dialog[open]');
+  await head((now) => now.Typing === 'dialog', 'an entry of the program opens a question in the page');
+  await page.keyboard.press('Enter');
+  await head((now) => now.Pictures.length === 1 && now.Active === now.Pictures[0].Id && !now.Off.includes('save'), 'a new picture');
+  check((await program.line('SMALL')).startsWith(heads().at(-1).Active), 'and a small one of it');
+  program.say('run addLayer');
+  await head((now) => now.Pictures[0].Unsaved && !now.Off.includes('undo'), 'a layer from the menu');
+  program.say('run undo');
+  await head((now) => now.Off.includes('undo') && !now.Off.includes('redo'), 'taken back');
+  program.say('shut ' + heads().at(-1).Active);
+  await page.locator('dialog[open] .mat-btn--danger').click();
+  await head((now) => now.Pictures.length === 0, 'closed');
+
   // ---- the way of a picture through the editor --------------------------------------------------------------------------------------
   check(await page.evaluate(() => !!window.matpixel?.host), 'and works with it');
   const [photo, own] = [path.join(program.data, 'Größe & Maß.png'), path.join(program.data, 'Größe & Maß.matpixel')];
@@ -79,12 +100,15 @@ try {
   writeFileSync(inOrder('order.mpedit'), JSON.stringify({ version: 1, app: 'MatPhoto', photo: 'photo.png', fileName: 'IMG_2041.CR3', title: 'IMG_2041 (bearbeitet)', place: 'Sommer 2026', saves: ['jpg', 'png'] }));
   program.say('open ' + inOrder('order.mpedit'));
   await state((now) => now.Name === 'IMG_2041', 'the order of MatPhoto opens its photo');
-  check((await page.locator('.mp-export').innerText()) === 'In MatPhoto speichern', 'the first button gives it back');
+  await head((now) => now.Main.Id === 'give' && now.Main.Text === 'In MatPhoto speichern', 'the first button gives it back');
   await shot('5-order');
+  const result = () => existsSync(inOrder('result.json')) && readFileSync(inOrder('result.json'), 'utf8');
   const given = async () => {
-    await page.locator('.mp-export').click();
+    const before = result();
+    program.say('run give');
+    await program.has(() => result() && result() !== before);
     await page.waitForFunction(() => !matpixel.busy && !matpixel.isUnsaved(matpixel.picture));
-    const { file, at } = JSON.parse(readFileSync(inOrder('result.json'), 'utf8'));
+    const { file, at } = JSON.parse(result());
     return { file, at: Date.parse(at), bytes: readFileSync(inOrder(file)) };
   };
   const first = await given();

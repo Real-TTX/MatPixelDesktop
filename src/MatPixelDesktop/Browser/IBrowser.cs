@@ -17,6 +17,9 @@ internal interface IBrowser
     /// <summary>The page has not answered for a while. It may only be working hard.</summary>
     event Action? Stuck;
 
+    /// <summary>The page has the keys and got Alt with a letter, or F10 (null): true when a menu of the window opens for it. A Mac has no such keys.</summary>
+    Func<char?, bool>? OpensMenu { get; set; }
+
     /// <summary>Throws a <see cref="BrowserMissingException"/> when the system has none.</summary>
     Task StartAsync();
 
@@ -25,6 +28,9 @@ internal interface IBrowser
 
     /// <summary>The keys go to the page.</summary>
     void TakeFocus();
+
+    /// <summary>The keys go to the window, for a menu.</summary>
+    void GiveFocus();
 
     /// <summary>"light", "dark" or "system", for everything the page leaves to the browser.</summary>
     void UseTheme(string theme);

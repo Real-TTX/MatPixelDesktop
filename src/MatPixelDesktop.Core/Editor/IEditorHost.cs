@@ -24,6 +24,14 @@ public interface IEditorHost
 
     void Show(HostPage page);
 
+    /// <summary>What the head of the editor shows (docs/HOST.md of MatPixel, "Parts the app draws"): the window draws it. The menus come once and when one of them changes, the state whenever something of it does.</summary>
+    void Draw(HeadMenus menus);
+
+    void Draw(HeadState state);
+
+    /// <summary>A small picture of an open one.</summary>
+    void Draw(string picture, byte[] png);
+
     /// <summary>Opens a page of a connection in the browser of the system.</summary>
     void Visit(Uri page);
 }

@@ -87,7 +87,6 @@ public sealed class WindowTests
             Assert.False(menu.IsEffectivelyVisible);
             await browser.SayAsync("Sommer", 1);
             await Until(() => window.Title == "Sommer – MatPixel");
-            Assert.Contains("Sommer", Texts(window));
             Assert.Equal(1, core.Session.Pictures);
             await Shot(window, language, "2-editor");
 
@@ -100,7 +99,7 @@ public sealed class WindowTests
             Assert.Equal(1, opened.Badge);
             opened.RaiseEvent(new(Button.ClickEvent));
             await Until(() => window.IsEditing);
-            Press(Buttons(window).Single(button => button.IsEffectivelyVisible && button.Content is MatIconLabel));
+            Press(Buttons(window).Single(button => AutomationProperties.GetName(button) == Say("Startseite", "Start page")));
             await Until(() => !window.IsEditing);
             Assert.Equal(1, browser.Loads);
 

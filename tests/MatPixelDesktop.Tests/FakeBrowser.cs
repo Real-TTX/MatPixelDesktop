@@ -17,6 +17,9 @@ internal sealed class FakeBrowser(BrowserOptions options) : IBrowser
     public bool Answers { get; set; } = true;
     public event Action? Crashed;
     public event Action? Stuck { add { } remove { } }
+    public Func<char?, bool>? OpensMenu { get; set; }
+    /// <summary>How often the page got the keys.</summary>
+    public int Focused { get; private set; }
 
     public Task StartAsync()
     {
@@ -46,7 +49,8 @@ internal sealed class FakeBrowser(BrowserOptions options) : IBrowser
         });
     }
 
-    public void TakeFocus() { }
+    public void TakeFocus() => Focused++;
+    public void GiveFocus() { }
     public void UseTheme(string theme) => Theme = theme;
     public Task RunAsync(string script) => Task.CompletedTask;
     public void Crash() => Crashed?.Invoke();
