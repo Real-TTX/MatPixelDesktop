@@ -24,7 +24,7 @@ public sealed class WindowTests
 
     private static async Task InWindowAsync(Func<Task> run)
     {
-        using var session = HeadlessUnitTestSession.StartNew(typeof(WindowTests));
+        var session = HeadlessUnitTestSession.StartNew(typeof(WindowTests));
         Exception? wrong = null;
         // With a result, or nobody waits for the end of it.
         await session.Dispatch(async () =>
@@ -33,6 +33,9 @@ public sealed class WindowTests
             catch (Exception exception) { wrong = exception; }
             return true;
         }, CancellationToken.None);
+        // Avalonia 11.3 may make the session before it knows the task it runs in (StartNew, a race). Dispose has ended it by then and only cannot wait for that task.
+        try { session.Dispose(); }
+        catch (NullReferenceException) { await Task.Delay(500); }
         // Thrown out here: a session that ends with an exception may wait for ever.
         if (wrong is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(wrong);
     }
