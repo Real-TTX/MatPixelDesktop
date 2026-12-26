@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MatPixelDesktop;
@@ -143,17 +144,22 @@ async Task HeadAsync()
 {
     var head = Head();
     await Until(() => head.IsReady && head.Menus is { Menus.Count: 8 }, "the window has the menus of the editor");
+    if (!Hand.HasKeys)
+    {
+        Console.WriteLine("the screen is locked: the window only pretends to be the active one");
+        Hand.Pretend(window!);
+        await Task.Delay(500);
+    }
     Check(await AskAsync("document.querySelectorAll('.mp-head').length") == "0", "and the page none of its own");
     if (OperatingSystem.IsMacOS()) Check(Hand.MenuBar() is { Count: 9 } bar && bar.Skip(1).SequenceEqual(head.Menus!.Menus.Select(menu => menu.Text)), "they are in the menu bar of the system: " + string.Join(", ", Hand.MenuBar()));
     window!.Core.Editor.Run("addLayer");
     window.Core.Editor.Run("addLayer");
     await Until(async () => await Layers() == 3, "an entry works in the page");
     if (!mayCopy) return;
-    if (!Hand.HasKeys)
-    {
-        Console.WriteLine("not checked: the keys, because the screen is locked");
-        return;
-    }
+    window.Core.Editor.Run("paste");
+    await Until(async () => await Layers() == 4, "and the one that pastes brings the picture on the clipboard");
+    window.Core.Editor.Run("undo");
+    await Until(async () => await Layers() == 3, "undo takes it back");
 
     // The keys belong to the page, also after a click on the title bar, and one press is one step.
     await AskAsync("matpixel.setTool('hand')");
@@ -181,7 +187,7 @@ async Task HeadAsync()
     await Hand.KeyAsync("c", Hand.With.Main);
     await Hand.KeyAsync("j", Hand.With.Main);
     await Task.Delay(400);
-    Check(await AskAsync("await navigator.clipboard.readText().catch((e) => e.name)") is "37" or "NotAllowedError", "copying in a field copies its text");
+    await Until(async () => await window.Clipboard!.TryGetTextAsync() == "37", "in a field the keys select and copy its text");
     Check(await Layers() == 3, "and leaves the picture alone");
     await AskAsync("document.activeElement.blur()");
     if (OperatingSystem.IsWindows()) await WindowsHeadAsync(head);

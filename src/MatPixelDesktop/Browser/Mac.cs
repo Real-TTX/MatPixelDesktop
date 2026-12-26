@@ -9,7 +9,7 @@ namespace MatPixelDesktop.Browser;
 internal static class Mac
 {
     /// <summary>For the fields of the window.</summary>
-    public static NativeMenu EditMenu(Window window)
+    public static NativeMenuItem EditMenu(Window window)
     {
         var edit = new NativeMenu();
         void Add(string text, Key key, Action<TextBox> own, KeyModifiers more = KeyModifiers.None)
@@ -28,7 +28,7 @@ internal static class Mac
         Add(T("Kopieren", "Copy"), Key.C, box => box.Copy());
         Add(T("Einsetzen", "Paste"), Key.V, box => box.Paste());
         Add(T("Alles auswählen", "Select All"), Key.A, box => box.SelectAll());
-        return new NativeMenu { new NativeMenuItem(T("Bearbeiten", "Edit")) { Menu = edit } };
+        return new NativeMenuItem(T("Bearbeiten", "Edit")) { Menu = edit };
     }
 
     /// <summary>"copy:" and the like for whatever has the keys: a field of the page.</summary>

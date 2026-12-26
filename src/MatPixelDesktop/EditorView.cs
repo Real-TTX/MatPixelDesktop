@@ -17,6 +17,9 @@ internal sealed class EditorView(BrowserOptions options, Func<Uri> address) : Pa
     /// <summary>The page begins anew: what it said last is no longer so.</summary>
     public event Action? Reloading;
 
+    /// <summary>There is no page and none is coming: a sentence stands in its place.</summary>
+    public event Action? GivenUp;
+
     public event Action? Stuck;
 
     /// <summary><see cref="IBrowser.OpensMenu"/></summary>
@@ -45,6 +48,7 @@ internal sealed class EditorView(BrowserOptions options, Func<Uri> address) : Pa
             if (browser is not null) Children.Remove(browser.Control);
             Children.Add(new MatEmptyState("globe", T("Ein Baustein von Windows fehlt", "A part of Windows is missing"), T("Installiere „Microsoft Edge WebView2“ und öffne das Bild noch einmal.", "Install “Microsoft Edge WebView2” and open the picture again."),
                 Ui.Button("download", T("WebView2 holen", "Get WebView2"), () => Ui.OpenExternal("https://go.microsoft.com/fwlink/p/?LinkId=2124703"), isPrimary: true)));
+            GivenUp?.Invoke();
             return;
         }
         _browser = browser;
@@ -75,6 +79,7 @@ internal sealed class EditorView(BrowserOptions options, Func<Uri> address) : Pa
             Reload();
         }, isPrimary: true));
         Children.Add(sentence);
+        GivenUp?.Invoke();
     }
 
     public void Reload()

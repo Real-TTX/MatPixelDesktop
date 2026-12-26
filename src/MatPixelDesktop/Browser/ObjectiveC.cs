@@ -47,6 +47,7 @@ internal static class ObjectiveC
     [DllImport(Library, EntryPoint = "objc_msgSend")] public static extern IntPtr Send(IntPtr receiver, IntPtr selector, IntPtr argument);
     [DllImport(Library, EntryPoint = "objc_msgSend")] public static extern IntPtr Send(IntPtr receiver, IntPtr selector, IntPtr first, IntPtr second);
     [DllImport(Library, EntryPoint = "objc_msgSend")] public static extern IntPtr Send(IntPtr receiver, IntPtr selector, IntPtr bytes, nuint length);
+    [DllImport(Library, EntryPoint = "objc_msgSend")] public static extern IntPtr Send(IntPtr receiver, IntPtr selector, Rectangle frame);
     [DllImport(Library, EntryPoint = "objc_msgSend")] public static extern IntPtr Send(IntPtr receiver, IntPtr selector, Rectangle frame, IntPtr argument);
     [DllImport(Library, EntryPoint = "objc_msgSend")] public static extern void SendVoid(IntPtr receiver, IntPtr selector, [MarshalAs(UnmanagedType.I1)] bool argument);
     [DllImport(Library, EntryPoint = "objc_msgSend")][return: MarshalAs(UnmanagedType.I1)] public static extern bool SendBool(IntPtr receiver, IntPtr selector);

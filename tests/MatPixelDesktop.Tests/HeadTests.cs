@@ -62,29 +62,37 @@ public sealed class HeadTests
             foreach (var (id, name) in new[] { "a", "b", "c" }.Zip(small)) await page.PutAsync("/host/native/pictures/" + id, Sample.Preview(name, ""));
             await browser.SayAsync(Say("Mops", "Pug"), 3);
             await Until(() => head.IsReady && TilesOf(window).Count == 3);
-            var menu = head.GetVisualDescendants().OfType<Menu>().Single();
-            var tops = menu.Items.OfType<MenuItem>().ToList();
-            Assert.Equal(8, tops.Count);
+            // On a Mac they are in the menu bar of the system.
+            var menu = head.GetVisualDescendants().OfType<Menu>().SingleOrDefault();
+            Assert.Equal(OperatingSystem.IsMacOS(), menu is null);
+            var tops = menu?.Items.OfType<MenuItem>().ToList() ?? [];
+            Assert.Equal(menu is null ? 0 : 8, tops.Count);
             Assert.All(tops.SelectMany(top => top.Items.OfType<MenuItem>()), entry => Assert.NotNull(MatIcon.Find(((MatIcon)entry.Icon!).Icon!)));
             Assert.All(tops, top => Assert.IsNotType<Separator>(top.Items[^1]));
-            Assert.Equal(8, tops.Select(top => top.Tag).OfType<char>().Distinct().Count());
-            if (language == "de") Assert.Equal("DBAIEPFS", string.Concat(tops.Select(top => top.Tag)));
-            Assert.False(Entry(tops, "undo").IsEnabled);
-            Assert.True(Entry(tops, "imageSize").IsEnabled);
+            if (menu is not null)
+            {
+                Assert.Equal(language == "de" ? "DBAIEPFS" : "FESILATV", string.Concat(tops.Select(top => top.Tag)));
+                Assert.False(Entry(tops, "undo").IsEnabled);
+                Assert.True(Entry(tops, "imageSize").IsEnabled);
+            }
             Assert.Contains(Say("Mops", "Pug"), Texts(window));
             Assert.DoesNotContain(Say("Kanu", "Canoe"), Texts(window));
             Assert.False(window.GetVisualDescendants().OfType<MatNav>().Single().IsEffectivelyVisible);
             await Shot(window, language, "11-head");
 
             // What somebody chooses goes to the editor, and the keys with it.
-            head.OpenMenu('I');
-            await Until(() => head.IsOpen && tops[3].IsSubMenuOpen);
-            await Shot(window, language, "12-head-menu");
-            var focused = browser.Focused;
-            Entry(tops, "imageSize").RaiseEvent(new(MenuItem.ClickEvent));
-            menu.Close();
+            if (menu is not null)
+            {
+                head.OpenMenu('I');
+                await Until(() => head.IsOpen && tops[3].IsSubMenuOpen);
+                await Shot(window, language, "12-head-menu");
+                var focused = browser.Focused;
+                Entry(tops, "imageSize").RaiseEvent(new(MenuItem.ClickEvent));
+                menu.Close();
+                await Until(() => browser.Focused > focused);
+            }
+            else app.Core.Editor.Run("imageSize");
             Assert.Equal("imageSize", (await page.EventAsync("run")).GetProperty("id").GetString());
-            await Until(() => browser.Focused > focused);
             Press(TilesOf(window)[0]);
             var chosen = await page.EventAsync("picture");
             Assert.Equal(("a", false), (chosen.GetProperty("id").GetString(), chosen.GetProperty("close").GetBoolean()));
@@ -94,13 +102,13 @@ public sealed class HeadTests
             Press(Named(window, Say("Exportieren", "Export")));
             Assert.Equal("export", (await page.EventAsync("run", 2)).GetProperty("id").GetString());
             // A key the window gets: the page would have understood it.
-            window.KeyPress(Key.Z, RawInputModifiers.Control, PhysicalKey.Z, "z");
+            window.KeyPress(Key.Z, OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control, PhysicalKey.Z, "z");
             Assert.Equal("undo", (await page.EventAsync("run", 3)).GetProperty("id").GetString());
 
             // A tick, a photo of another app, a question of the page, and what went wrong.
             await page.PostAsync("/host/native/head", State(pictures, "a", off: [], on: ["lockLayer"], main: new { id = "give", text = Say("Zurück an MatPhoto", "Back to MatPhoto"), hint = Say("Zurück an MatPhoto: Sommer", "Back to MatPhoto: Summer") }, saving: "failed", text: Say("Nicht gesichert", "Not kept"), typing: "dialog"));
             await Until(() => !head.IsReady);
-            Assert.Equal("check", ((MatIcon)Entry(tops, "lockLayer").Icon!).Icon);
+            if (menu is not null) Assert.Equal("check", ((MatIcon)Entry(tops, "lockLayer").Icon!).Icon);
             Assert.Contains(Say("Zurück an MatPhoto", "Back to MatPhoto"), Texts(window));
             Assert.False(head.HasMenu(null));
             await Shot(window, language, "13-head-question");
@@ -111,7 +119,7 @@ public sealed class HeadTests
             window.Width = 860;
             await Task.Delay(100);
             var last = head.Children[^1];
-            Assert.True(last.TranslatePoint(new Point(last.Bounds.Width, 0), window)!.Value.X <= 860 - 138, "nothing lies under the buttons of the window");
+            Assert.True(last.TranslatePoint(new Point(last.Bounds.Width, 0), window)!.Value.X <= 860 - (OperatingSystem.IsMacOS() ? 0 : 138), "nothing lies under the buttons of the window");
             await Shot(window, language, "14-head-narrow-dark");
             window.Width = 1360;
             await Shot(window, language, "15-head-dark");

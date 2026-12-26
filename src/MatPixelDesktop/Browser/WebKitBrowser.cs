@@ -10,7 +10,7 @@ namespace MatPixelDesktop.Browser;
 /// <summary>WKWebView (Safari's engine) as a native view, without a binding library.</summary>
 internal sealed class WebKitBrowser(BrowserOptions options) : NativeControlHost, IBrowser
 {
-    private static IntPtr _delegateType;
+    private static IntPtr _delegateType, _frameType;
     /// <summary>There is one editor, and macOS calls a function without an object of .NET.</summary>
     private static WebKitBrowser? _only;
     private readonly TaskCompletionSource _isMade = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -78,14 +78,38 @@ internal sealed class WebKitBrowser(BrowserOptions options) : NativeControlHost,
             var id = new Guid(MD5.HashData(Encoding.UTF8.GetBytes(options.DataFolder))).ToString();
             Send(configuration, Selector("setWebsiteDataStore:"), Send(Class("WKWebsiteDataStore"), Selector("dataStoreForIdentifier:"), Send(Send(Class("NSUUID"), Selector("alloc")), Selector("initWithUUIDString:"), Text(id))));
         }
-        _view = Send(Send(Class("WKWebView"), Selector("alloc")), Selector("initWithFrame:configuration:"), new Rectangle(0, 0, 800, 600), configuration);
+        var size = new Rectangle(0, 0, 800, 600);
+        _view = Send(Send(Class("WKWebView"), Selector("alloc")), Selector("initWithFrame:configuration:"), size, configuration);
         Send(configuration, Selector("release"));
         _delegate = Send(Send(DelegateType(), Selector("alloc")), Selector("init"));
         Send(_view, Selector("setNavigationDelegate:"), _delegate);
         Send(_view, Selector("setUIDelegate:"), _delegate);
+        var frame = Send(Send(FrameType(), Selector("alloc")), Selector("initWithFrame:"), size);
+        const int GrowsWithIt = 2 | 16;
+        Send(_view, Selector("setAutoresizingMask:"), GrowsWithIt);
+        Send(frame, Selector("addSubview:"), _view);
         _isMade.TrySetResult();
-        return new PlatformHandle(_view, "NSView");
+        return new PlatformHandle(frame, "NSView");
     }
+
+    /// <summary>The view between the browser and the window. Without it no key with ⌘ that the page leaves alone reaches the menu bar.</summary>
+    /// <remarks>WebKit asks the views above it whether they want the command of a key, and sends the key on when none does. The view of Avalonia takes every command and does nothing with it, so they go around it to the window.
+    /// Plain keys end here: the window would only beep.</remarks>
+    private static unsafe IntPtr FrameType()
+    {
+        if (_frameType != IntPtr.Zero) return _frameType;
+        var type = NewClass(Class("NSView"), "MatPixelBrowserFrame", 0);
+        AddMethod(type, Selector("doCommandBySelector:"), (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, void>)&OnCommand, "v@::");
+        AddMethod(type, Selector("keyDown:"), (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, void>)&OnKey, "v@:@");
+        Register(type);
+        return _frameType = type;
+    }
+
+    [UnmanagedCallersOnly]
+    private static void OnCommand(IntPtr self, IntPtr command, IntPtr wanted) => Send(Send(self, Selector("window")), command, wanted);
+
+    [UnmanagedCallersOnly]
+    private static void OnKey(IntPtr self, IntPtr command, IntPtr key) { }
 
     /// <summary>A class of Objective-C with the two calls that matter here.</summary>
     private static unsafe IntPtr DelegateType()
@@ -113,9 +137,11 @@ internal sealed class WebKitBrowser(BrowserOptions options) : NativeControlHost,
 
     protected override void DestroyNativeControlCore(IPlatformHandle control)
     {
-        Send(control.Handle, Selector("stopLoading"));
-        Send(control.Handle, Selector("setNavigationDelegate:"), IntPtr.Zero);
-        Send(control.Handle, Selector("setUIDelegate:"), IntPtr.Zero);
+        Send(_view, Selector("stopLoading"));
+        Send(_view, Selector("setNavigationDelegate:"), IntPtr.Zero);
+        Send(_view, Selector("setUIDelegate:"), IntPtr.Zero);
+        Send(_view, Selector("removeFromSuperview"));
+        Send(_view, Selector("release"));
         Send(control.Handle, Selector("release"));
         Send(_delegate, Selector("release"));
         _view = _delegate = IntPtr.Zero;

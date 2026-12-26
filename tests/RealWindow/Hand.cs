@@ -100,12 +100,52 @@ internal static class Hand
         if (with.HasFlag(With.Shift)) flags |= 1 << 17;
         if (with.HasFlag(With.Alt)) flags |= 1 << 19;
         if (with.HasFlag(With.Main)) flags |= 1 << 20;
-        var window = Send(Send(Application, Selector("keyWindow")), Selector("windowNumber"));
+        var window = Send(Application, Selector("keyWindow"));
         foreach (var kind in new nuint[] { 10, 11 })
         {
-            var e = KeyEvent(Class("NSEvent"), Selector("keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:"), kind, 0, 0, flags, Environment.TickCount64 / 1000.0, window, IntPtr.Zero, Text(text), Text(text), false, (ushort)code);
+            var e = KeyEvent(Class("NSEvent"), Selector("keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:"), kind, 0, 0, flags, Environment.TickCount64 / 1000.0, Send(window, Selector("windowNumber")), IntPtr.Zero, Text(text), Text(text), false, (ushort)code);
             Send(Application, Selector("sendEvent:"), e);
         }
+    }
+
+    [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "objc_msgSend")][return: MarshalAs(UnmanagedType.I1)] private static extern bool Performs(IntPtr target, IntPtr selector, IntPtr e);
+    [DllImport("/usr/lib/libobjc.A.dylib")] private static extern IntPtr class_replaceMethod(IntPtr type, IntPtr selector, IntPtr function, string types);
+    [DllImport("/usr/lib/libobjc.A.dylib")] private static extern IntPtr object_getClass(IntPtr thing);
+    [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "class_getMethodImplementation")] private static extern IntPtr Method(IntPtr type, IntPtr selector);
+    [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "objc_msgSend")] private static extern nuint Number(IntPtr target, IntPtr selector);
+    private static IntPtr _pretended, _sendEvent;
+
+    [UnmanagedCallersOnly] private static byte Yes(IntPtr self, IntPtr command) => 1;
+    [UnmanagedCallersOnly] private static IntPtr Pretended(IntPtr self, IntPtr command) => _pretended;
+
+    /// <summary>What the system does with a key while the window is the active one: ⌘ first to the views, then to the menu bar, all others to the view that has the keys.</summary>
+    /// <remarks>WebKit sends a key the page does not want through here a second time and then lets it pass.</remarks>
+    [UnmanagedCallersOnly]
+    private static unsafe void SendEvent(IntPtr self, IntPtr command, IntPtr e)
+    {
+        var kind = Number(e, Selector("type"));
+        if (kind is not (10 or 11)) ((delegate* unmanaged<IntPtr, IntPtr, IntPtr, void>)_sendEvent)(self, command, e);
+        else if (kind == 11 || (Number(e, Selector("modifierFlags")) & 1 << 20) == 0) Send(_pretended, Selector("sendEvent:"), e);
+        else if (!Performs(_pretended, Selector("performKeyEquivalent:"), e)) Performs(Send(self, Selector("mainMenu")), Selector("performKeyEquivalent:"), e);
+    }
+
+    /// <summary>Behind a locked screen no window is the active one, and only that one has a menu bar and the keys. So the window says that it is, to itself, to WebKit and to Avalonia.</summary>
+    public static unsafe void Pretend(Window window)
+    {
+        _pretended = window.TryGetPlatformHandle()!.Handle;
+        var (own, application) = (object_getClass(_pretended), object_getClass(Application));
+        delegate* unmanaged<IntPtr, IntPtr, byte> yes = &Yes;
+        delegate* unmanaged<IntPtr, IntPtr, IntPtr> pretended = &Pretended;
+        delegate* unmanaged<IntPtr, IntPtr, IntPtr, void> sendEvent = &SendEvent;
+        _sendEvent = Method(application, Selector("sendEvent:"));
+        class_replaceMethod(application, Selector("sendEvent:"), (IntPtr)sendEvent, "v@:@");
+        class_replaceMethod(own, Selector("isKeyWindow"), (IntPtr)yes, "c@:");
+        class_replaceMethod(own, Selector("isMainWindow"), (IntPtr)yes, "c@:");
+        class_replaceMethod(application, Selector("isActive"), (IntPtr)yes, "c@:");
+        class_replaceMethod(application, Selector("keyWindow"), (IntPtr)pretended, "@@:");
+        class_replaceMethod(application, Selector("mainWindow"), (IntPtr)pretended, "@@:");
+        Send(_pretended, Selector("becomeKeyWindow"));
+        Send(Send(Class("NSNotificationCenter"), Selector("defaultCenter")), Selector("postNotificationName:object:"), Text("NSWindowDidBecomeKeyNotification"), _pretended);
     }
 
     /// <summary>The words of the menu bar of the system, the menu of the program first.</summary>

@@ -6,16 +6,28 @@ namespace MatPixelDesktop.Controls;
 
 /// <summary>The menu bar of a Mac: the menus of the editor while somebody edits, else only "Edit" for the fields of the window.</summary>
 /// <remarks>WebKit shows a key with ⌘ to the page first. The menu gets what the page does not want: everything while nothing of the page has the keys, and what belongs to a field somebody writes in.</remarks>
-internal sealed class MenuBar(Window window, Func<bool> isEditing, Action<string> run)
+internal sealed class MenuBar
 {
     /// <summary>In a field they mean the text, and the system knows how.</summary>
     private static readonly Dictionary<string, string> OfField = new() { ["undo"] = "undo:", ["redo"] = "redo:", ["cut"] = "cut:", ["copy"] = "copy:", ["paste"] = "paste:", ["selectAll"] = "selectAll:" };
     /// <summary>They are in the menu of the program, below its name.</summary>
     private static readonly string[] OfProgram = ["settings", "about"];
-    private readonly NativeMenu _own = Mac.EditMenu(window);
+    private readonly Func<bool> _isEditing;
+    private readonly Action<string> _run;
+    /// <summary>There is one for as long as the window lives: Avalonia cannot put another one in its place on a Mac, only change what is in it.</summary>
+    private readonly NativeMenu _bar = [];
+    private readonly NativeMenuItem _own;
     private readonly List<(HeadItem Item, NativeMenuItem Entry)> _entries = [];
-    private NativeMenu? _menu;
+    private List<NativeMenuItem> _menus = [];
     private HeadState? _state;
+
+    public MenuBar(Window window, Func<bool> isEditing, Action<string> run)
+    {
+        (_isEditing, _run) = (isEditing, run);
+        _own = Mac.EditMenu(window);
+        _bar.Add(_own);
+        NativeMenu.SetMenu(window, _bar);
+    }
 
     /// <summary>For tests.</summary>
     internal static Action<string> SendToField { get; set; } = Mac.SendToField;
@@ -23,7 +35,7 @@ internal sealed class MenuBar(Window window, Func<bool> isEditing, Action<string
     public void Show(HeadMenus menus)
     {
         _entries.Clear();
-        _menu = new NativeMenu();
+        _menus = [];
         foreach (var menu in menus.Menus)
         {
             var items = new NativeMenu();
@@ -32,7 +44,7 @@ internal sealed class MenuBar(Window window, Func<bool> isEditing, Action<string
                 if (item.Line) items.Add(new NativeMenuItemSeparator());
                 else items.Add(Make(item));
             }
-            _menu.Add(new NativeMenuItem(menu.Text) { Menu = items });
+            _menus.Add(new NativeMenuItem(menu.Text) { Menu = items });
         }
         ShowEntries();
         Arrange();
@@ -48,8 +60,10 @@ internal sealed class MenuBar(Window window, Func<bool> isEditing, Action<string
     /// <summary>After a change between the editor and the pages of the program.</summary>
     public void Arrange()
     {
-        var wanted = isEditing() && _menu is not null ? _menu : _own;
-        if (NativeMenu.GetMenu(window) != wanted) NativeMenu.SetMenu(window, wanted);
+        List<NativeMenuItem> wanted = _isEditing() && _menus.Count > 0 ? _menus : [_own];
+        if (_bar.Items.SequenceEqual(wanted)) return;
+        _bar.Items.Clear();
+        foreach (var item in wanted) _bar.Add(item);
     }
 
     private NativeMenuItem Make(HeadItem item)
@@ -63,7 +77,7 @@ internal sealed class MenuBar(Window window, Func<bool> isEditing, Action<string
     internal void Choose(string id)
     {
         if (_state?.Typing is not null && OfField.TryGetValue(id, out var action)) SendToField(action);
-        else run(id);
+        else _run(id);
     }
 
     private void ShowEntries()

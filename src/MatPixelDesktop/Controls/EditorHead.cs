@@ -20,7 +20,7 @@ internal sealed class EditorHead : Grid
     private const double Tight = 1010;
     private readonly Action<string> _run;
     private readonly Action<string, bool> _choose;
-    private readonly Menu _menu = new() { Focusable = false, VerticalAlignment = VerticalAlignment.Center, IsVisible = !OperatingSystem.IsMacOS() };
+    private readonly Menu _menu = new() { Focusable = false, VerticalAlignment = VerticalAlignment.Center };
     private readonly List<(HeadItem Item, MenuItem Entry, MatIcon Icon, TextBlock Keys)> _entries = [];
     private readonly StackPanel _strip = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
     private readonly ScrollViewer _pictures;
@@ -31,7 +31,7 @@ internal sealed class EditorHead : Grid
     private readonly Dictionary<string, HeadTile> _tiles = [];
     private readonly Dictionary<string, Bitmap> _small = [];
     private HeadState? _state;
-    private bool _isTight, _isAdding;
+    private bool _isTight, _isAdding, _isStarting;
 
     /// <param name="home">To the start page.</param>
     /// <param name="run">An entry of a menu, by its id.</param>
@@ -49,7 +49,9 @@ internal sealed class EditorHead : Grid
         var start = new Button { Content = new Image { Source = Ui.Logo, Width = 26, Height = 26 }, Focusable = false, Width = 38, Height = 38, VerticalAlignment = VerticalAlignment.Center }.Themed("MatButton.Icon").Named(T("Startseite", "Start page"));
         ToolTip.SetTip(start, T("Startseite", "Start page"));
         start.Click += (_, _) => home();
-        var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { start, _menu } };
+        var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { start } };
+        // Not only hidden: a menu that is somewhere in the window answers to the Alt key.
+        if (!OperatingSystem.IsMacOS()) left.Children.Add(_menu);
 
         _pictures = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = _strip, VerticalAlignment = VerticalAlignment.Center };
         _pictures.PointerWheelChanged += (_, e) =>
@@ -98,9 +100,12 @@ internal sealed class EditorHead : Grid
     // ---------------------------------------------------------------------------------------- what the editor says
 
     /// <summary>A page that comes has said nothing yet.</summary>
-    public void Forget()
+    /// <param name="isComing">False: there is no page, and the window says why.</param>
+    public void Forget(bool isComing = true)
     {
         _state = null;
+        _isStarting = isComing;
+        _busy.Stop();
         IsReady = false;
         ShowStatus();
         (_save.IsVisible, _main.IsVisible, _add.IsVisible) = (_strip.Children.Count > 0, _strip.Children.Count > 0, _strip.Children.Count > 0);
@@ -182,7 +187,7 @@ internal sealed class EditorHead : Grid
 
     private void ShowStatus()
     {
-        _status.Text = _state is null ? T("Editor startet …", "Editor is starting …") : _state.Saving is "busy" or "failed" or "off" ? _state.Text : "";
+        _status.Text = _state is null ? _isStarting ? T("Editor startet …", "Editor is starting …") : "" : _state.Saving is "busy" or "failed" or "off" ? _state.Text : "";
         _status.Use(TextBlock.ForegroundProperty, _state?.Saving is "failed" or "off" ? "Mat.WarningText" : "Mat.TextMuted");
         _status.IsVisible = _status.Text.Length > 0;
         ToolTip.SetTip(_status, _status.Text);
@@ -243,7 +248,7 @@ internal sealed class EditorHead : Grid
     }
 
     /// <summary>The page has the keys and got Alt with this letter, or F10 (null).</summary>
-    public bool HasMenu(char? letter) => IsReady && _menu.IsVisible && Top(letter) is not null;
+    public bool HasMenu(char? letter) => IsReady && !OperatingSystem.IsMacOS() && Top(letter) is not null;
 
     public void OpenMenu(char? letter)
     {

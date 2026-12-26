@@ -92,9 +92,9 @@ internal sealed class MainWindow : MatWindow
         _editor.Reloading += () =>
         {
             _state = new EditorState();
-            _head.Forget();
-            _menuBar.Show((HeadState?)null);
+            ForgetHead(isComing: true);
         };
+        _editor.GivenUp += () => ForgetHead(isComing: false);
         _editor.Stuck += () => _ = AskAboutStuckAsync();
         var content = new Panel { Children = { _pageHost, _editor } }.Use(BackgroundProperty, "Mat.Surface");
         Grid.SetColumn(content, 1);
@@ -199,6 +199,7 @@ internal sealed class MainWindow : MatWindow
         _place = Place.Editor;
         Arrange();
         await _isReady;
+        if (!_editor.HasPage) ForgetHead(isComing: true);
         await _editor.StartAsync();
         if (IsEditing) _editor.TakeFocus();
     }
@@ -317,6 +318,12 @@ internal sealed class MainWindow : MatWindow
     }
 
     public void OnSmall(string picture, byte[] png) => _head.Show(picture, png);
+
+    private void ForgetHead(bool isComing)
+    {
+        _head.Forget(isComing);
+        _menuBar.Show((HeadState?)null);
+    }
 
     public void OnShow(HostPage page)
     {

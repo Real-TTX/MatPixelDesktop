@@ -22,7 +22,7 @@ Magick.NET (Windows only, for HEIC and TIFF; macOS uses ImageIO). UI languages G
 - **In a browser:** `dotnet build tests/EditorHost`, then `node tests/e2e/editor.mjs [--shots <folder>]`: a picture on its way through the editor (open, save, changed by somebody else, end, start again), then the
   contract itself from a page that is no editor; an order of MatPhoto, too. `node tests/e2e/both.mjs <address of a running MatPixel>`: a picture made here goes on in the browser and comes back, same pixels.
   `node tests/e2e/server.mjs <address>`: that server as a connection, from the sign-in to Trennen (the fakes of the tests only answer what we think a server says). Playwright's headless shell only, **never the installed Edge or Chrome**.
-- **The real window:** `dotnet run --project tests/RealWindow -- <empty folder>` opens it for a few seconds, crashes the page and the browser on purpose and closes it. `--clipboard` (always in the CI) uses the clipboard of the person.
+- **The real window:** `dotnet run --project tests/RealWindow -- <empty folder>` opens it for a few seconds, crashes the page and the browser on purpose and closes it. `--clipboard` (always in the CI) uses the clipboard, the keys and the mouse of the person: only where nobody works.
 - **Setup:** `scripts/check-setup.ps1 <MatPixelSetup.exe>` installs and removes for real: only in the CI.
 - **Icons:** `NODE_PATH=<folder with @resvg/resvg-js>/node_modules node tools/icons.cjs`; the drawings in `branding/` are copies of those in MatPixel.
 
@@ -31,7 +31,7 @@ Magick.NET (Windows only, for HEIC and TIFF; macOS uses ImageIO). UI languages G
 ```
 src/MatPixelDesktop.Core
   Business/        MatPixelApp (everything one running MatPixel shares, the port), Installation, InstallerOptions + installer.json, Autostart, Updates, LauncherLink
-  Editor/          EditorService (the local service: who may ask, the requests, the events), EditorPage (the page without Razor), IEditorHost (what the service asks of the window)
+  Editor/          EditorService (the local service: who may ask, the requests, the events; `.Head`: what the window draws itself), EditorPage (the page without Razor), IEditorHost (what the service asks of the window)
   Storage/         FileStore (ids, stamps, writing; FileStore.Places: the same for the files of a connection), FileWatch, PhotoOrder (order.mpedit), WebContent (the files of MatPixel: packed or MATPIXEL_WEB),
                    PictureFolder, Previews, HostProblem (the error codes)
   Places/          Connections (the list, their state, connect, check, disconnect), PlaceAddress, IPlace with ServerPlace, PhotoPlace and CloudPlace, PlaceHttp (their requests),
@@ -44,7 +44,8 @@ src/MatPixelDesktop
   Program, App (single instance, setup, tray, end), MainWindow (start page and settings, or the editor), EditorView (the browser and its crashes), EditorHost (IEditorHost)
   Browser/         WebView2Browser, WebKitBrowser (Objective-C calls without a binding), Mac (menu "Edit", Dock)
   Pages/           StartPage, ConnectionsPage (servers, MatCloud, MatPhoto, NAS and folders), ConnectPage (address, code), SettingsPage
-  Controls/, Dialogs/, Setup/, Platform/ (clipboards)
+  Controls/        EditorHead (the title bar while somebody edits: menus, open pictures, saving, export), MenuBar (the same menus in the menu bar of a Mac), HeadTile, EditorKeys, Sprites (the icons of MatPixel), Tile
+  Dialogs/, Setup/, Platform/ (clipboards)
 tests/             MatPixelDesktop.Tests, EditorHost + e2e, RealWindow
 ```
 
@@ -62,9 +63,12 @@ tests/             MatPixelDesktop.Tests, EditorHost + e2e, RealWindow
 - **Sync** (`CloudSync`, collections `editor` and `connections`): the last writer wins. What arrives is no change of this computer and never goes out again; the same content is no change at all. Connections go
   without account and token, on another computer they wait for "Neu verbinden".
 - **A NAS may be slow or away:** no access to a file on the thread of the window; every error has a code of `HostProblem` and a sentence.
-- **The surface becomes native, step by step** (`docs/SURFACE.md`, a plan: no step begins without the word of the owner).
+- **The surface becomes native, step by step** (`docs/SURFACE.md`: no step begins without the word of the owner). Step 1, the head, is there: the page says what it shows (`HeadMenus`, `HeadState`), the window draws it and
+  knows only the commands that have a button of their own. A new command of MatPixel needs no change here.
+- **The keys belong to the page while somebody edits.** After every click on a part of the window and after every menu `GiveKeysBack` returns them. On Windows Alt with a letter and F10 come from the browser (`OpensMenu`);
+  on a Mac the page sees a key with ⌘ first and the menu bar only what the page leaves alone, so a plain key never gets a gesture there.
 - **The page is made from `Editor.cshtml` and `_LayoutEditor.cshtml`** by `EditorPage`. It knows the Razor expressions that are there today and throws at a new one: then teach it, in the same commit as the submodule.
-- **Nothing lies above the browser:** it is a native view. Questions are windows (`Dialog`), messages go to the start page.
+- **Nothing lies above the browser:** it is a native view. Menus and tooltips are windows of their own and may; questions are windows (`Dialog`), messages go to the start page.
 - The window may be hidden while the editor works (start page, tray): never stop the browser then. A page nobody sees gets no frames and slow timers: nothing the program waits for may need them.
 - **Only the last event stream hears the program** (one window, one page): a test that listens itself does so from another page than the editor.
 - Texts: `T("Deutsch", "English")` side by side, one short sentence that says what to do. Words for connections are fixed: Verbindungen, Server, MatCloud, NAS, Ordner, Verbinden, Prüfen, Neu verbinden, Trennen.

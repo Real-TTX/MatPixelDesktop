@@ -1,6 +1,6 @@
 # A native surface around the canvas
 
-Plan of 26 December 2026. Nothing of it is built yet.
+Plan of 26 December 2026. Step 1 is built, the others wait for the word of the owner.
 
 The program draws the header, the menus, the tools, the options, the right column and the dialogs itself. The canvas stays the page in the browser of the system: an experiment (branch `probe/native-canvas`, `probe/README.md`)
 showed the same pixels and hardly any gain from a native one. The editor in a browser keeps its own surface.
