@@ -220,9 +220,18 @@ async Task WindowsHeadAsync(EditorHead head)
     await Hand.KeyAsync("escape");
     await Until(() => !head.IsOpen, "Escape closes it");
     await Hand.ClickAsync(tops[1]);
-    await Until(() => tops[1].IsSubMenuOpen, "a click opens a menu above the page");
-    await Hand.ClickAsync(browser!.Control);
+    await Until(() => tops[1].IsSubMenuOpen, "a click opens a menu");
+    await Hand.ClickAsync(browser!.Control, new Avalonia.Point(browser.Control.Bounds.Width * 0.6, browser.Control.Bounds.Height * 0.9));
     await Until(() => !head.IsOpen, "a click into the page closes it");
+    // Behind the page nobody could choose anything.
+    await Hand.ClickAsync(tops[3]);
+    await Until(() => tops[3].IsSubMenuOpen, "the next one is open");
+    await Task.Delay(300);
+    await Hand.ClickAsync(tops[3].Items.OfType<MenuItem>().First(item => item.IsEnabled));
+    await Until(async () => await Dialogs() == 1, "it lies above the page: a click chooses its entry");
+    await Hand.KeyAsync("escape");
+    await Until(async () => await Dialogs() == 0, "and the page has the keys again");
+    await Until(() => head.IsReady, "the menus are back once more");
 }
 
 async Task<int> Layers() => int.TryParse(await AskAsync("matpixel.doc.layers.length"), out var count) ? count : -1;

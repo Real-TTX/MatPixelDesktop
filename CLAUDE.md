@@ -68,7 +68,7 @@ tests/             MatPixelDesktop.Tests, EditorHost + e2e, RealWindow
 - **The keys belong to the page while somebody edits.** After every click on a part of the window and after every menu `GiveKeysBack` returns them. On Windows Alt with a letter and F10 come from the browser (`OpensMenu`);
   on a Mac the page sees a key with ⌘ first and the menu bar only what the page leaves alone, so a plain key never gets a gesture there. The view between browser and window (`WebKitBrowser.FrameType`) is what lets it leave something: without it the view of Avalonia swallows every such key.
 - **The page is made from `Editor.cshtml` and `_LayoutEditor.cshtml`** by `EditorPage`. It knows the Razor expressions that are there today and throws at a new one: then teach it, in the same commit as the submodule.
-- **Nothing lies above the browser:** it is a native view. Menus and tooltips are windows of their own and may; questions are windows (`Dialog`), messages go to the start page.
+- **Nothing lies above the browser:** it is a native view. Menus and tooltips are windows of their own and may (`OverlayPopups` stays off); questions are windows (`Dialog`), messages go to the start page.
 - The window may be hidden while the editor works (start page, tray): never stop the browser then. A page nobody sees gets no frames and slow timers: nothing the program waits for may need them.
 - **Only the last event stream hears the program** (one window, one page): a test that listens itself does so from another page than the editor.
 - Texts: `T("Deutsch", "English")` side by side, one short sentence that says what to do. Words for connections are fixed: Verbindungen, Server, MatCloud, NAS, Ordner, Verbinden, Prüfen, Neu verbinden, Trennen.
