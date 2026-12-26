@@ -378,7 +378,14 @@ public sealed partial class EditorService : IAsyncDisposable
             return Results.Bytes(await Pictures.ToPngAsync(await _files.ReadAllAsync(id, http.RequestAborted), http.RequestAborted), "image/png");
         });
         app.MapPut("/host/files/{id}", async (string id, HttpContext http) =>
-            Answer(await _files.WriteAsync(id, http.Request.Body, http.Request.Headers[StampHeader].ToString(), http.RequestAborted)));
+        {
+            try { return Answer(await _files.WriteAsync(id, http.Request.Body, http.Request.Headers[StampHeader].ToString(), http.RequestAborted)); }
+            catch (HostProblem problem) when (problem.Code == HostProblem.Changed)
+            {
+                _watch.Refused(id);
+                throw;
+            }
+        });
         app.MapPut("/host/files/{id}/preview", async (string id, HttpContext http) =>
         {
             var png = await PngAsync(http);

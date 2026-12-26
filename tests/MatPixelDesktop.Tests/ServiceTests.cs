@@ -201,6 +201,25 @@ public sealed class ServiceTests
     }
 
     [Fact]
+    public async Task Whoever_is_asked_when_saving_is_not_asked_a_second_time_at_once()
+    {
+        await using var app = new TestApp();
+        var file = await app.Core.Files.OpenAsync(app.Put("a.png", Sample.Png()));
+        var told = new List<string>();
+        await using var watch = new FileWatch(app.Core.Files, now => { lock (told) told.Add(now.Stamp); }, TimeSpan.FromMilliseconds(50)) { Quiet = TimeSpan.FromSeconds(1) };
+        int Count() { lock (told) return told.Count; }
+        watch.Watch([(file.Id, file.Stamp)]);
+        watch.Refused(file.Id);
+        app.Put("a.png", [1]);
+        await Task.Delay(500);
+        Assert.Equal(0, Count());
+        // Later the new one is offered, once.
+        await WindowTests.Until(() => Count() == 1);
+        await Task.Delay(300);
+        Assert.Equal(1, Count());
+    }
+
+    [Fact]
     public async Task A_change_while_MatPixel_was_closed_is_told_when_the_pictures_are_back()
     {
         await using var app = new TestApp();

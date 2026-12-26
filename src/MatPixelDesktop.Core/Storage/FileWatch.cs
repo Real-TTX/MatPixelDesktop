@@ -49,6 +49,16 @@ public sealed class FileWatch : IAsyncDisposable
         }
     }
 
+    /// <summary>How long nobody is told of a file after the page got <see cref="HostProblem.Changed"/> for it: it has just asked the person, and a second question would lie over the first.</summary>
+    internal TimeSpan Quiet { get; init; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>The page wanted to write the file and heard that somebody else has. Whoever leaves it at that is offered the new one later.</summary>
+    public void Refused(string id)
+    {
+        lock (_gate)
+            if (_files.TryGetValue(id, out var file)) file.Next = Environment.TickCount64 + (long)Quiet.TotalMilliseconds;
+    }
+
     private void Know(PictureFile file)
     {
         lock (_gate)
@@ -75,10 +85,11 @@ public sealed class FileWatch : IAsyncDisposable
     private async Task AskAsync(string id)
     {
         var pause = _store.WatchEvery(id);
+        long next;
         lock (_gate)
         {
             if (!_files.TryGetValue(id, out var file)) return;
-            file.Next = pause is { } wait ? Environment.TickCount64 + (long)wait.TotalMilliseconds : long.MaxValue;
+            next = file.Next = pause is { } wait ? Environment.TickCount64 + (long)wait.TotalMilliseconds : long.MaxValue;
             if (pause is null) return;
             file.IsAsked = true;
         }
@@ -90,7 +101,7 @@ public sealed class FileWatch : IAsyncDisposable
         {
             if (!_files.TryGetValue(id, out var file)) return;
             file.IsAsked = false;
-            if (now is null || now.Stamp == file.Told || now.Stamp == file.Known) return;
+            if (now is null || now.Stamp == file.Told || now.Stamp == file.Known || file.Next != next) return;
             file.Told = now.Stamp;
         }
         _changed(now);
