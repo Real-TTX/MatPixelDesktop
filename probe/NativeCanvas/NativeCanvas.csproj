@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- An experiment, not a part of MatPixel: the canvas of the editor without a browser. See ../README.md. -->
+  <PropertyGroup>
+    <TargetFramework>$(DesktopTargetFramework)</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>NativeCanvas</RootNamespace>
+    <ApplicationManifest>..\..\src\MatPixelDesktop\app.manifest</ApplicationManifest>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <SelfContained Condition="'$(RuntimeIdentifier)' != ''">true</SelfContained>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="System.IO" />
+    <Using Include="MatDesktop.MatLanguage" Static="true" />
+    <EmbeddedResource Include="Core\shaders.json" LogicalName="shaders.json" />
+    <ProjectReference Include="..\..\src\MatPixelDesktop\MatPixelDesktop.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,34 @@
+using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
+using SkiaSharp;
+
+namespace NativeCanvas.Window;
+
+/// <summary>A picture of the own window, also while nobody looks at the screen.</summary>
+[SupportedOSPlatform("windows")]
+internal static class Photo
+{
+    [StructLayout(LayoutKind.Sequential)] private struct Box { public int Left, Top, Right, Bottom; }
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(nint window, out Box box);
+    [DllImport("user32.dll")] private static extern bool PrintWindow(nint window, nint dc, uint flags);
+    [DllImport("gdi32.dll")] private static extern nint CreateCompatibleDC(nint dc);
+    [DllImport("gdi32.dll")] private static extern bool DeleteDC(nint dc);
+    [DllImport("gdi32.dll")] private static extern bool DeleteObject(nint thing);
+    [DllImport("gdi32.dll")] private static extern nint SelectObject(nint dc, nint thing);
+    [DllImport("gdi32.dll")] private static extern nint CreateDIBSection(nint dc, int[] info, uint usage, out nint bits, nint section, uint offset);
+
+    public static void Save(nint window, string file)
+    {
+        GetWindowRect(window, out var box);
+        var (w, h) = (box.Right - box.Left, box.Bottom - box.Top);
+        var dc = CreateCompatibleDC(0);
+        var map = CreateDIBSection(dc, [40, w, -h, 1 | 32 << 16, 0, 0, 0, 0, 0, 0], 0, out var bits, 0, 0);
+        SelectObject(dc, map);
+        PrintWindow(window, dc, 2);
+        using (var picture = SKImage.FromPixelCopy(new SKImageInfo(w, h, SKColorType.Bgra8888, SKAlphaType.Opaque), bits, w * 4))
+        using (var data = picture.Encode(SKEncodedImageFormat.Png, 90))
+        using (var stream = File.Create(file)) data.SaveTo(stream);
+        DeleteDC(dc);
+        DeleteObject(map);
+    }
+}

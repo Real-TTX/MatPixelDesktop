@@ -53,6 +53,7 @@
     <ProjectReference Include="..\MatPixelDesktop.Core\MatPixelDesktop.Core.csproj" />
     <InternalsVisibleTo Include="MatPixelDesktop.Tests" />
     <InternalsVisibleTo Include="RealWindow" />
+    <InternalsVisibleTo Include="NativeCanvas" />
     <AvaloniaResource Include="Assets\*.png;Assets\*.ico" />
   </ItemGroup>
 

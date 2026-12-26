@@ -1,0 +1,49 @@
+name: probe
+
+# The measuring experiment (probe/README.md) on a computer with a screen: builds nothing that is published.
+on:
+  push:
+    branches: ['probe/**']
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      PROBE_SHOTS: ${{ github.workspace }}/shots
+      # The page may use the same (software) Direct3D as the native canvas.
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: --ignore-gpu-blocklist --use-angle=d3d11-warp
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build probe/NativeCanvas -c Release -o out && mkdir -p shots
+      - name: From the hand to the screen
+        run: ./out/NativeCanvas.exe latency native-mouse web-mouse native-mouse web-mouse native-pen web-pen native-pen web-pen 2>&1 | tee -a shots/result.txt
+      - name: The pressure of a pen
+        if: always()
+        run: ./out/NativeCanvas.exe latency native-pressure web-pressure 2>&1 | tee -a shots/result.txt
+      - name: The page without waiting for the rest of the window (desynchronized)
+        if: always()
+        run: |
+          cp -r external/MatPixel "$RUNNER_TEMP/web"
+          sed -i "s/getContext('webgl2', { alpha: false,/getContext('webgl2', { desynchronized: true, alpha: false,/" "$RUNNER_TEMP/web/src/MatPixel/wwwroot/js/pixel/core/gpu.js"
+          grep -c desynchronized "$RUNNER_TEMP/web/src/MatPixel/wwwroot/js/pixel/core/gpu.js"
+          mkdir -p shots/desynchronized
+          echo desynchronized >> shots/result.txt
+          MATPIXEL_WEB="$(cygpath -w "$RUNNER_TEMP/web")" PROBE_SHOTS="$PROBE_SHOTS/desynchronized" ./out/NativeCanvas.exe latency web-mouse web-pen web-mouse web-pen 2>&1 | tee -a shots/result.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: probe
+          path: shots/
+          retention-days: 7

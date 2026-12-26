@@ -1,0 +1,46 @@
+using Avalonia;
+using Avalonia.Controls.ApplicationLifetimes;
+using MatDesktop;
+using MatPixelDesktop;
+
+namespace NativeCanvas.Window;
+
+internal sealed class ProbeApp : Application
+{
+    /// <summary>What happens when the window is there; without it the window stays until somebody closes it.</summary>
+    public static Func<ProbeWindow, Task>? Work { get; set; }
+
+    public static int Code { get; set; }
+
+    public static int Run(string[] args)
+    {
+        MatDisplay.WaitUntilOn(args);
+        AppBuilder.Configure<ProbeApp>().UsePlatformDetect().UseMatAppMenu().LogToTrace().StartWithClassicDesktopLifetime(args);
+        return Code;
+    }
+
+    public override void Initialize() => MatTheme.Install(this, new MatThemeOptions(App.Accent, App.OnAccent) { Icon = Ui.AppIcon });
+
+    public override void OnFrameworkInitializationCompleted()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "matpixel-probe");
+        var desktop = (IClassicDesktopStyleApplicationLifetime)ApplicationLifetime!;
+        var window = new ProbeWindow(folder);
+        desktop.MainWindow = window;
+        if (Work is { } work)
+        {
+            window.ShowActivated = false;
+            window.Opened += async (_, _) =>
+            {
+                try { await work(window); }
+                catch (Exception exception)
+                {
+                    Console.WriteLine("WRONG: " + exception);
+                    Code = 1;
+                }
+                desktop.Shutdown(Code);
+            };
+        }
+        base.OnFrameworkInitializationCompleted();
+    }
+}
