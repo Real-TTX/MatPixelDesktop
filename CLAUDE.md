@@ -18,9 +18,10 @@ Magick.NET (Windows only, for HEIC and TIFF; macOS uses ImageIO). UI languages G
   `dotnet build src/MatPixelDesktop -p:DesktopTargetFramework=net10.0 -o <folder>` compiles the code of the Mac on Windows.
 - **Run:** `dotnet run --project src/MatPixelDesktop`. Always with `MATPIXEL_DATA_DIR=<folder>` beside an installed MatPixel; `MATPIXEL_WEB=<checkout of MatPixel>` takes the editor from there (F5 reloads, F12 opens the tools).
 - **Tests:** `dotnet test tests/MatPixelDesktop.Tests --blame-hang-timeout 2m`. The tests of the window run in Avalonia's headless session with `FakeBrowser`, which loads the page and answers like `host.js`.
-  `MATPIXEL_SHOTS=<folder>` keeps pictures of every page: look at them after a change of the window.
+  `MATPIXEL_SHOTS=<folder>` keeps pictures of every page: look at them after a change of the window. The CI keeps them for three days (`shots-windows`, `shots-macos`, `shots-browser`).
 - **In a browser:** `dotnet build tests/EditorHost`, then `node tests/e2e/editor.mjs [--shots <folder>]`: a picture on its way through the editor (open, save, changed by somebody else, end, start again), then the
-  contract itself from a page that is no editor. Playwright's headless shell only, **never the installed Edge or Chrome**.
+  contract itself from a page that is no editor. `node tests/e2e/both.mjs <address of a running MatPixel>`: a picture made here goes on in the browser and comes back, same pixels. Playwright's headless shell
+  only, **never the installed Edge or Chrome**.
 - **The real window:** `dotnet run --project tests/RealWindow -- <empty folder>` opens it for a few seconds, crashes the page and the browser on purpose and closes it. `--clipboard` (always in the CI) uses the clipboard of the person.
 - **Setup:** `scripts/check-setup.ps1 <MatPixelSetup.exe>` installs and removes for real: only in the CI.
 - **Icons:** `NODE_PATH=<folder with @resvg/resvg-js>/node_modules node tools/icons.cjs`; the drawings in `branding/` are copies of those in MatPixel.

@@ -11,4 +11,9 @@
     <ProjectReference Include="..\..\src\MatPixelDesktop.Core\MatPixelDesktop.Core.csproj" />
   </ItemGroup>
 
+  <!-- MatPixel itself runs on Windows and macOS; this one also on the Linux of the CI (tests/e2e/both.mjs). -->
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Linux'))">
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="2.88.9" />
+  </ItemGroup>
+
 </Project>

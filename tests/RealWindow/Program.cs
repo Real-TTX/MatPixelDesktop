@@ -63,6 +63,9 @@ async Task WorkAsync()
     Picture("1-start");
 
     await window!.ShowEditorAsync();
+#if !WINDOWS
+    ((WebKitBrowser)browser!).CountAsSeen();
+#endif
     await Until(async () => await AskAsync("document.querySelector('[data-ready=\"true\"]') ? 'ready' : 'waiting'") == "ready", "the editor is ready");
     Picture("2-editor");
     Check(await AskAsync("document.createElement('canvas').getContext('webgl2') ? 'yes' : 'no'") == "yes", "it has the graphics card (WebGL2)");

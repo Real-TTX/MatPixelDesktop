@@ -95,20 +95,25 @@ public sealed class WindowTests
             // A file that is there, one that is not, and what the start page shows of them.
             await window.OpenAsync([app.File("weg.png")]);
             Assert.Equal(Say("weg.png: Die Datei gibt es nicht mehr.", "weg.png: The file is no longer there."), window.Current!.Message);
-            foreach (var name in new[] { "Boot auf dem See.png", "Mops.jpg", "Strand.png" }) app.Put(name, Sample.Png(600, 400));
-            await window.OpenAsync([app.File("Boot auf dem See.png"), app.File("Strand.png")]);
+            var (canoe, own) = (Path.Combine(app.Root, Say("Kanu.jpg", "Canoe.jpg")), Path.Combine(app.Root, Say("Sommerfest.matpixel", "Summer party.matpixel")));
+            await File.WriteAllBytesAsync(canoe, Sample.Photo("kanu"));
+            await File.WriteAllBytesAsync(own, [.. "PK"u8]);
+            await window.OpenAsync([canoe, own]);
             Assert.True(window.IsEditing);
             var files = (await page.EventAsync("open")).GetProperty("files").Deserialize<PictureFile[]>(JsonSerializerOptions.Web)!;
             foreach (var file in files) await page.GetAsync($"/host/files/{file.Id}");
-            await page.PutAsync($"/host/files/{files[0].Id}/preview", Sample.Png(320, 200));
-            await browser.SayAsync("Strand", 3, files);
+            await page.PutAsync($"/host/files/{files[1].Id}/preview", Sample.Preview("strand", Say("SOMMERFEST", "SUMMER PARTY")));
+            var picture = Path.GetFileNameWithoutExtension(own);
+            await browser.SayAsync(picture, 3, files);
             window.ShowPlace(MainWindow.Place.Start);
             await Until(() => Tiles(window).Count == 5);
-            Assert.Equal(["Strand.png", "Boot auf dem See.png"], Tiles(window).Skip(3).Select(tile => tile.TileName));
-            core.Connect(app.Folder("Bilder"));
-            core.Connect(app.Folder("Gibt es nicht"));
+            Assert.Equal([Path.GetFileName(own), Path.GetFileName(canoe)], Tiles(window).Skip(3).Select(tile => tile.TileName));
+            var shared = Directory.CreateDirectory(app.Folder(Say("Urlaub", "Holiday"))).FullName;
+            await File.WriteAllBytesAsync(Path.Combine(shared, Say("Mops.jpg", "Pug.jpg")), Sample.Photo("mops"));
+            await File.WriteAllBytesAsync(Path.Combine(shared, Say("Mops nah.jpg", "Pug close-up.jpg")), Sample.Detail("mops"));
+            await File.WriteAllBytesAsync(Path.Combine(shared, Say("Strand.jpg", "Beach.jpg")), Sample.Photo("strand"));
+            core.Connect(shared);
             await Until(() => Tiles(window).Count == 8);
-            await Until(() => Texts(window).Contains(Say("Diesen Ordner gibt es nicht mehr.", "This folder is no longer there.")));
             await Until(() => Tiles(window).Skip(3).All(tile => tile.GetVisualDescendants().OfType<Image>().Any(image => image.Source is Bitmap)));
             await Shot(window, language, "3-start");
             window.ShowPlace(MainWindow.Place.Settings);
@@ -120,13 +125,20 @@ public sealed class WindowTests
             await Shot(window, language, "5-settings-dark");
             window.ShowPlace(MainWindow.Place.Start);
             await Shot(window, language, "6-start-dark");
+            window.ShowPlace(MainWindow.Place.Editor);
+            await Shot(window, language, "2-editor-dark");
+            window.ShowPlace(MainWindow.Place.Start);
             window.UseTheme("light");
+
+            // A connected folder that has gone says so.
+            core.Connect(app.Folder("Gibt es nicht"));
+            await Until(() => Texts(window).Contains(Say("Diesen Ordner gibt es nicht mehr.", "This folder is no longer there.")));
 
             // Taken from the list, the file stays.
             var recent = Tiles(window)[3];
             ((MenuItem)recent.MakeMenu!().Last()).RaiseEvent(new(MenuItem.ClickEvent));
             await Until(() => Tiles(window).Count == 7);
-            Assert.True(File.Exists(app.File("Strand.png")));
+            Assert.True(File.Exists(own));
 
             // A page that crashes comes back, and an empty one that has just begun is no reason to leave the editor or to forget the session.
             window.ShowPlace(MainWindow.Place.Editor);
@@ -137,8 +149,8 @@ public sealed class WindowTests
             await Task.Delay(700);
             Assert.True(window.IsEditing);
             Assert.Equal(3, core.Session.Pictures);
-            await browser.SayAsync("Strand", 3, files);
-            await Until(() => window.Title == "Strand – MatPixel");
+            await browser.SayAsync(picture, 3, files);
+            await Until(() => window.Title == $"{picture} – MatPixel");
 
             // The last picture is closed: the start page.
             await browser.SayAsync("", 0);
@@ -153,7 +165,7 @@ public sealed class WindowTests
             await Shot(window, language, "7-crashed");
             Press(Buttons(window).Single(button => AutomationProperties.GetName(button) == Say("Noch einmal versuchen", "Try again")));
             await Until(() => browser.Page is not null);
-            await browser.SayAsync("Strand", 2);
+            await browser.SayAsync(picture, 2);
             await Until(() => core.Session.Pictures == 2);
 
             window.Close();

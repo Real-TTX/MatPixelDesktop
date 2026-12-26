@@ -177,5 +177,31 @@ public static class Sample
         return written.ToArray();
     }
 
+    /// <summary>A photo from the checks of MatPixel: strand, kanu, mops.</summary>
+    public static byte[] Photo(string name) => File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "../../../../../external/MatPixel/tests/e2e/fixtures", name + ".jpg"));
+
+    /// <summary>The middle of a photo.</summary>
+    public static byte[] Detail(string name)
+    {
+        using var photo = Read(Photo(name));
+        var side = Math.Min(photo.Width, photo.Height) * 2 / 3;
+        using var detail = new SKBitmap(side, side);
+        photo.ExtractSubset(detail, SKRectI.Create((photo.Width - side) / 2, (photo.Height - side) / 2, side, side));
+        using var written = detail.Encode(SKEncodedImageFormat.Jpeg, 90);
+        return written.ToArray();
+    }
+
+    /// <summary>The small picture the editor makes of a photo with a text on a layer.</summary>
+    public static byte[] Preview(string name, string text)
+    {
+        using var photo = Read(Photo(name));
+        using var small = photo.Resize(new SKImageInfo(320, 320 * photo.Height / photo.Width), SKFilterQuality.High);
+        using (var canvas = new SKCanvas(small))
+        using (var paint = new SKPaint { Color = SKColors.White, TextSize = 44, IsAntialias = true, FakeBoldText = true, TextAlign = SKTextAlign.Center })
+            canvas.DrawText(text, small.Width / 2f, small.Height * 0.36f, paint);
+        using var written = small.Encode(SKEncodedImageFormat.Png, 100);
+        return written.ToArray();
+    }
+
     public static SKBitmap Read(byte[] picture) => SKBitmap.Decode(picture) ?? throw new InvalidDataException("no picture");
 }

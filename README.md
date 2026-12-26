@@ -48,6 +48,7 @@ dotnet run --project src/MatPixelDesktop
 | --- | --- |
 | `dotnet test tests/MatPixelDesktop.Tests` | Dienst, Dateien, Formate, Installation und der Weg durch das Fenster ohne Bildschirm. `MATPIXEL_SHOTS=<Ordner>` legt Bilder ab. |
 | `node tests/e2e/editor.mjs` | der Editor gegen den lokalen Dienst in der Headless-Shell von Playwright; vorher `dotnet build tests/EditorHost` und `npm ci` in `tests/e2e` |
+| `node tests/e2e/both.mjs <Adresse>` | ein Bild aus der App geht in einem laufenden MatPixel im Browser weiter und kommt zurück, mit denselben Bildpunkten |
 | `dotnet run --project tests/RealWindow -- <leerer Ordner>` | das echte Fenster mit dem Browser des Systems, auch mit einem Absturz der Seite |
 
 Pakete: `dotnet publish src/MatPixelDesktop -c Release -r win-x64 -o publish`. `publish/MatPixelDesktop.exe` ist zugleich das Setup. Auf dem Mac mit `-r osx-arm64` und danach `scripts/package-macos.sh`. Die Icons macht `tools/icons.cjs` aus `branding/`.

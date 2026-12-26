@@ -40,6 +40,8 @@ jobs:
     needs: version
     runs-on: windows-latest
     timeout-minutes: 40
+    env:
+      MATPIXEL_SHOTS: ${{ github.workspace }}/shots
     steps:
       - uses: actions/checkout@v4
         with:
@@ -63,13 +65,13 @@ jobs:
       - name: The real window with the browser of the system
         shell: bash
         run: |
-          mkdir shots
-          trap 'cp "$RUNNER_TEMP"/real-window/*.png shots/' EXIT
+          mkdir -p shots/window
+          trap 'cp "$RUNNER_TEMP"/real-window/[1-9]*.png shots/window/' EXIT
           dotnet run --project tests/RealWindow -c Release --no-build -- "$RUNNER_TEMP/real-window"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: window-windows
+          name: shots-windows
           path: shots/
           retention-days: 3
       - name: Setup
@@ -105,13 +107,13 @@ jobs:
         run: |
           caffeinate -d -u -t 120 & # wakes the display: without one the window cannot start
           # WebKit keeps the pictures of the test in the library of the account, under the name of a program without a bundle.
-          rm -rf shots; mkdir shots
-          trap 'cp "$RUNNER_TEMP"/real-window/*.png shots/; rm -rf "$RUNNER_TEMP/real-window" ~/Library/WebKit/MatPixel' EXIT
+          rm -rf shots; mkdir -p shots/window
+          trap 'cp "$RUNNER_TEMP"/real-window/[1-9]*.png shots/window/; rm -rf "$RUNNER_TEMP/real-window" ~/Library/WebKit/MatPixel' EXIT
           dotnet run --project tests/RealWindow -c Release --no-build -- "$RUNNER_TEMP/real-window"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: window-macos
+          name: shots-macos
           path: shots/
           retention-days: 3
       - name: MatPixel.app
@@ -131,8 +133,58 @@ jobs:
           path: packed/all/
           retention-days: 3
 
+  # What was made in the program goes on in MatPixel in the browser and comes back, with the same pixels.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      CONFIGURATION: Release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build
+        run: |
+          dotnet build tests/EditorHost -c Release
+          dotnet build external/MatPixel/src/MatPixel -c Release
+      - name: Browser
+        working-directory: tests/e2e
+        run: npm ci && npx playwright-core install --with-deps chromium-headless-shell
+      - name: Start MatPixel
+        env:
+          ConnectionStrings__Default: Host=localhost;Port=5432;Username=postgres;Password=postgres;Database=matpixel
+          DataDirectory: ${{ runner.temp }}/data
+          ASPNETCORE_URLS: http://127.0.0.1:7111
+        run: |
+          mkdir -p "$DataDirectory"
+          nohup dotnet run --project external/MatPixel/src/MatPixel -c Release --no-build --no-launch-profile > matpixel.log 2>&1 &
+          for i in $(seq 60); do curl -fsS -o /dev/null http://127.0.0.1:7111/Editor && exit 0; sleep 1; done
+          cat matpixel.log; exit 1
+      - name: The same picture here and there
+        working-directory: tests/e2e
+        run: node both.mjs http://127.0.0.1:7111 --shots ../../shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots-browser
+          path: shots/
+          if-no-files-found: ignore
+          retention-days: 3
+
   release:
-    needs: [version, windows, macos]
+    needs: [version, windows, macos, browser]
     runs-on: ubuntu-latest
     permissions:
       contents: write

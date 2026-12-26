@@ -58,6 +58,8 @@ export async function start(data = mkdtempSync(path.join(tmpdir(), 'matpixel-e2e
 /** Everything the page complains about ends up in `problems`. */
 export function watch(page) {
   const problems = [];
+  // Without somebody who listens all the time playwright now and then misses the dialog of the first test.
+  page.on('filechooser', () => {});
   page.on('console', (message) => { if (message.type() === 'error') problems.push('console: ' + message.text()); });
   page.on('pageerror', (error) => problems.push('error: ' + error.message));
   page.on('response', (answer) => { if (answer.status() >= 400) problems.push(`${answer.status()} ${answer.url()}`); });

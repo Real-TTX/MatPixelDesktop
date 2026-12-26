@@ -51,6 +51,12 @@ internal sealed class WebKitBrowser(BrowserOptions options) : NativeControlHost,
         return Task.CompletedTask;
     }
 
+    /// <summary>For tests/RealWindow: the page draws also while the screen is locked, as if somebody saw it.</summary>
+    internal void CountAsSeen()
+    {
+        if (Knows(_view, "_setWindowOcclusionDetectionEnabled:")) SendVoid(_view, Selector("_setWindowOcclusionDetectionEnabled:"), false);
+    }
+
     /// <summary>For tests/RealWindow: the process of the page, 0 when this WebKit does not tell.</summary>
     internal int PageProcess => Knows(_view, "_webProcessIdentifier") ? (int)Send(_view, Selector("_webProcessIdentifier")) : 0;
 

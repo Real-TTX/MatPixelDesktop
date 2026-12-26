@@ -59,6 +59,8 @@ try {
   program.say('close');
   check((await program.line('CLOSED')) === 'True', `the editor finishes before the program ends, also with a question open (${Date.now() - asked} ms)`);
   const size = statSync(own).size;
+  // The page goes with its program; left open it would knock at the next one with the old key.
+  await page.goto('about:blank');
   await program.end();
   program = await start(program.data);
   await enter();
