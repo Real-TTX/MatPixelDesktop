@@ -88,11 +88,10 @@ try {
   await desk.locator('dialog[open]').waitFor({ timeout: 15000 });
   check(true, 'what somebody else saved there is not simply replaced');
   await shot('changed');
-  await desk.getByRole('button', { name: 'Abbrechen' }).click();
-  await gone();
-  // The program looks after the files that are open and offers what is there now.
-  await desk.locator('dialog[open]').waitFor({ timeout: 60000 });
-  await desk.locator('dialog[open] .mat-btn--primary').click();
+  // The program may have looked just before: then what is there now is offered already.
+  if (await desk.locator('dialog[open] .mat-btn--danger').count()) await desk.getByRole('button', { name: 'Abbrechen' }).click();
+  // What is there now is offered: at once when the program has looked while it was saved, else the next time it looks.
+  await desk.locator('dialog[open] .mat-btn--primary').click({ timeout: 60000 });
   await gone();
   await desk.waitForFunction(() => !matpixel.busy && !matpixel.isUnsaved(matpixel.picture));
   const orange = async () => JSON.stringify(await desk.evaluate(() => [...matpixel.engine.pixel(5, 5)])) === '[230,120,0,255]';
