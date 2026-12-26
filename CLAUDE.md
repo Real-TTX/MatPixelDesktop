@@ -10,7 +10,7 @@ The name people see is **MatPixel**; "Desktop" appears only in About and in the 
 Stack: .NET 10, C#, **Avalonia 11.3** with **MatDesktop 0.8.2** (`src/MatPixelDesktop/MatDesktop`, a copy: never edit), WebView2 (Windows) or WKWebView (macOS), Kestrel on 127.0.0.1, SkiaSharp,
 Magick.NET (Windows only, for HEIC and TIFF; macOS uses ImageIO). UI languages German and English.
 
-**The contract between the editor and this program is `docs/HOST.md` in MatPixel.** A change of it begins there. Never change anything below `external/MatPixel`; a new state of the editor is a new commit of the submodule.
+**The contract between the editor and this program is `docs/HOST.md` in MatPixel**, the one with a MatPixel server `docs/SERVER.md`, the one with MatPhoto (its server and the orders of its desktop program) `docs/EDIT.md`. A change of them begins there. Never change anything below `external/MatPixel`; a new state of the editor is a new commit of the submodule.
 
 ## Build / run / test
 
@@ -20,8 +20,8 @@ Magick.NET (Windows only, for HEIC and TIFF; macOS uses ImageIO). UI languages G
 - **Tests:** `dotnet test tests/MatPixelDesktop.Tests --blame-hang-timeout 2m`. The tests of the window run in Avalonia's headless session with `FakeBrowser`, which loads the page and answers like `host.js`.
   `MATPIXEL_SHOTS=<folder>` keeps pictures of every page: look at them after a change of the window. The CI keeps them for three days (`shots-windows`, `shots-macos`, `shots-browser`).
 - **In a browser:** `dotnet build tests/EditorHost`, then `node tests/e2e/editor.mjs [--shots <folder>]`: a picture on its way through the editor (open, save, changed by somebody else, end, start again), then the
-  contract itself from a page that is no editor. `node tests/e2e/both.mjs <address of a running MatPixel>`: a picture made here goes on in the browser and comes back, same pixels. Playwright's headless shell
-  only, **never the installed Edge or Chrome**.
+  contract itself from a page that is no editor; an order of MatPhoto, too. `node tests/e2e/both.mjs <address of a running MatPixel>`: a picture made here goes on in the browser and comes back, same pixels.
+  `node tests/e2e/server.mjs <address>`: that server as a connection, from the sign-in to Trennen (the fakes of the tests only answer what we think a server says). Playwright's headless shell only, **never the installed Edge or Chrome**.
 - **The real window:** `dotnet run --project tests/RealWindow -- <empty folder>` opens it for a few seconds, crashes the page and the browser on purpose and closes it. `--clipboard` (always in the CI) uses the clipboard of the person.
 - **Setup:** `scripts/check-setup.ps1 <MatPixelSetup.exe>` installs and removes for real: only in the CI.
 - **Icons:** `NODE_PATH=<folder with @resvg/resvg-js>/node_modules node tools/icons.cjs`; the drawings in `branding/` are copies of those in MatPixel.
@@ -32,13 +32,19 @@ Magick.NET (Windows only, for HEIC and TIFF; macOS uses ImageIO). UI languages G
 src/MatPixelDesktop.Core
   Business/        MatPixelApp (everything one running MatPixel shares, the port), Installation, InstallerOptions + installer.json, Autostart, Updates, LauncherLink
   Editor/          EditorService (the local service: who may ask, the requests, the events), EditorPage (the page without Razor), IEditorHost (what the service asks of the window)
-  Storage/         FileStore (ids, stamps, writing), FileWatch, WebContent (the files of MatPixel: packed or MATPIXEL_WEB), PictureFolder, Previews, HostProblem (the error codes)
+  Storage/         FileStore (ids, stamps, writing; FileStore.Places: the same for the files of a connection), FileWatch, PhotoOrder (order.mpedit), WebContent (the files of MatPixel: packed or MATPIXEL_WEB),
+                   PictureFolder, Previews, HostProblem (the error codes)
+  Places/          Connections (the list, their state, connect, check, disconnect), PlaceAddress, IPlace with ServerPlace, PhotoPlace and CloudPlace, PlaceHttp (their requests),
+                   CloudSync (settings and connections on every computer)
+  MatDesktop/      the parts of MatDesktop without a window (MatTokenStore, MatDeviceClient): a copy, never edit
+  MatCloud/        a copy of the contract of MatCloud: never edit, renew it with `node tools/contract-copy.js <this repository>/src/MatPixelDesktop.Core` in MatCloud
   Imaging/         Pictures (decode, encode), MagickPictures / MacPictures, Dib (the clipboard of Windows), Fonts, PictureTypes
   Models/, Infrastructure/, Platform/ (file associations, shortcuts)
 src/MatPixelDesktop
   Program, App (single instance, setup, tray, end), MainWindow (start page and settings, or the editor), EditorView (the browser and its crashes), EditorHost (IEditorHost)
   Browser/         WebView2Browser, WebKitBrowser (Objective-C calls without a binding), Mac (menu "Edit", Dock)
-  Pages/, Controls/, Dialogs/, Setup/, Platform/ (clipboards)
+  Pages/           StartPage, ConnectionsPage (servers, MatCloud, MatPhoto, NAS and folders), ConnectPage (address, code), SettingsPage
+  Controls/, Dialogs/, Setup/, Platform/ (clipboards)
 tests/             MatPixelDesktop.Tests, EditorHost + e2e, RealWindow
 ```
 
@@ -47,12 +53,20 @@ tests/             MatPixelDesktop.Tests, EditorHost + e2e, RealWindow
 - **The service trusts nobody:** host name, key (cookie), origin and `X-MatPixel` are checked in `EditorService.CheckAsync` for every request. The page never sees a path, only ids.
 - **The address stays:** the browser keeps open pictures for the origin. Port 47101 and the folder `browser` (on a Mac `~/Library/WebKit`, named after the bundle) must not change, or everything somebody has not saved is gone.
 - **Writing** goes into a new file beside the old one, which takes its place only at the end. A file is only written over with the stamp the page knows, or with `*`.
+- **A connection is a kind and an address** (`PlaceAddress.IdOf`), its files are a connection and a key: their ids stay good after a restart and after connecting again. One MatCloud, any number of the others.
+- **Tokens** lie in `MatTokenStore` only: DPAPI on Windows, the keychain on a Mac (`security -i`, never as an argument). Never in `connections.json`, a log, an event or the sync.
+- **The page never loads anything from a foreign address:** small pictures of places go through `/host/places/…/pictures` (without the header, with the cookie), `visit` opens only addresses of a connection.
+- **Files of places are never held in memory:** they are copied from request to request. The stamp is what the place has (version, revision, ETag); a new file is written with its first save and never over another.
+- **What a server says may be anything:** answers go through records and checks; every status has a code of `HostProblem`.
+- **MatPhoto has no layers:** a photo is opened developed and goes back as a copy (`edits/{id}`), the original is never written. An order (`order.mpedit`) is the same with a folder; its names never lead out of it.
+- **Sync** (`CloudSync`, collections `editor` and `connections`): the last writer wins. What arrives is no change of this computer and never goes out again; the same content is no change at all. Connections go
+  without account and token, on another computer they wait for "Neu verbinden".
 - **A NAS may be slow or away:** no access to a file on the thread of the window; every error has a code of `HostProblem` and a sentence.
 - **The page is made from `Editor.cshtml` and `_LayoutEditor.cshtml`** by `EditorPage`. It knows the Razor expressions that are there today and throws at a new one: then teach it, in the same commit as the submodule.
 - **Nothing lies above the browser:** it is a native view. Questions are windows (`Dialog`), messages go to the start page.
 - The window may be hidden while the editor works (start page, tray): never stop the browser then. A page nobody sees gets no frames and slow timers: nothing the program waits for may need them.
 - **Only the last event stream hears the program** (one window, one page): a test that listens itself does so from another page than the editor.
-- Texts: `T("Deutsch", "English")` side by side, one short sentence that says what to do. Words for connections are fixed: Verbindungen, NAS, Ordner, Verbinden, Trennen.
+- Texts: `T("Deutsch", "English")` side by side, one short sentence that says what to do. Words for connections are fixed: Verbindungen, Server, MatCloud, NAS, Ordner, Verbinden, Prüfen, Neu verbinden, Trennen.
 - No command palette, no inline edit. Autostart and "Anwendung ins Tray minimieren" are off until somebody wants them. Never take the default program of png, jpg … away.
 - Code: Microsoft C# guidelines, file-scoped namespaces, English identifiers and comments, business logic in Core.
 - The repository is public: no private host names, no links to private things.

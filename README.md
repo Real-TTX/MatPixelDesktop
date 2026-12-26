@@ -1,6 +1,6 @@
 # MatPixel (Desktop)
 
-MatPixel für Windows und macOS: ein Bildeditor mit Ebenen, derselbe wie [MatPixel](https://github.com/Real-TTX/MatPixel) im Browser. Ohne Server und ohne Internet; geöffnet und gespeichert wird direkt in deinen Ordnern, auch auf einem NAS.
+MatPixel für Windows und macOS: ein Bildeditor mit Ebenen, derselbe wie [MatPixel](https://github.com/Real-TTX/MatPixel) im Browser. Geöffnet und gespeichert wird direkt in deinen Ordnern, auch auf einem NAS, ohne Server und ohne Internet. Wer will, verbindet einen MatPixel-Server, MatCloud oder MatPhoto.
 
 ![Der Editor: Werkzeuge links, Farbe und Ebenen rechts](docs/images/editor-light.png)
 
@@ -21,6 +21,9 @@ MatPixel für Windows und macOS: ein Bildeditor mit Ebenen, derselbe wie [MatPix
 
 - **Dateien direkt**: öffnen, speichern, „Öffnen mit“ aus dem Explorer oder Finder. Gespeichert wird in eine neue Datei, die erst am Ende an die Stelle der alten tritt.
 - **NAS**: Ein verbundener Ordner zeigt seine neuesten Bilder auf der Startseite. Ändert jemand anders eine offene Datei, sagt MatPixel es und überschreibt nichts.
+- **Verbindungen**: Bilder auf deinem MatPixel-Server und im Drive von MatCloud öffnen und dort speichern, mit Ordnern, Suche und Links. Angemeldet wird im Browser, die App sieht kein Passwort.
+- **MatPhoto**: Ein Foto wird entwickelt geöffnet, das fertige Bild liegt als Kopie im selben Album, das Original bleibt. Auch Fotos, die MatPhoto Desktop zum Bearbeiten schickt, kommen so zurück.
+- **Auf jedem Computer gleich**: Mit MatCloud wandern die Einstellungen der Werkzeuge und die Liste der Verbindungen mit, nie die Anmeldungen.
 - **HEIC, HEIF und TIFF** lesen, **WebP** schreiben (Qualität 100 ist verlustfrei), Bilder aus der Zwischenablage und dorthin, die installierten Schriften.
 - **Offene Bilder bleiben**: Beim Beenden wird nichts gefragt. Was offen war, auch ungespeichert, ist beim nächsten Start wieder da, ebenso nach einem Absturz.
 
@@ -29,14 +32,14 @@ MatPixel für Windows und macOS: ein Bildeditor mit Ebenen, derselbe wie [MatPix
 | Ordner | Inhalt |
 | --- | --- |
 | `external/MatPixel` | MatPixel als Submodul: der Editor und seine Texte. Hier wird nichts daran geändert. |
-| `src/MatPixelDesktop.Core` | der lokale Dienst für den Editor (`Editor`), Dateien (`Storage`), Formate (`Imaging`), Installation und Updates (`Business`); keine Oberfläche |
+| `src/MatPixelDesktop.Core` | der lokale Dienst für den Editor (`Editor`), Dateien (`Storage`), Verbindungen (`Places`; `MatCloud/` ist eine Kopie des Vertrags), Formate (`Imaging`), Installation und Updates (`Business`); keine Oberfläche |
 | `src/MatPixelDesktop` | Fenster (Avalonia; `MatDesktop/` ist eine Kopie und wird hier nicht geändert) und der Browser darin: WebView2 oder WKWebView |
 
 Ein kleiner Dienst auf `127.0.0.1` liefert dem Browser im Fenster dieselben Dateien wie der Server von MatPixel und beantwortet, was der Editor von der App braucht; der Vertrag dafür ist `docs/HOST.md` in MatPixel. Nur dieses Fenster erreicht ihn: Ein Schlüssel je Start öffnet ihn, fremde Seiten, andere Namen für diesen Computer und andere Herkünfte weist er ab.
 
 Der Dienst hat immer denselben Port, **47101**, denn der Browser merkt sich die offenen Bilder für diese Adresse. Arbeitet eine zweite Person am selben Computer, bekommt sie beim ersten Start einen der nächsten (47102 bis 47120) und behält ihn. Belegt ein anderes Programm den Port, weicht MatPixel für diesen Start aus; die Bilder vom letzten Mal sind wieder da, sobald er frei ist.
 
-Einstellungen, Vorschauen, die Liste der Dateien und der Speicher des Browsers liegen unter `%LOCALAPPDATA%\MatPixel` oder `~/Library/Application Support/MatPixel`.
+Einstellungen, Vorschauen, die Listen der Dateien und Verbindungen und der Speicher des Browsers liegen unter `%LOCALAPPDATA%\MatPixel` oder `~/Library/Application Support/MatPixel`. Die Schlüssel der Verbindungen schützt Windows für das eigene Benutzerkonto (DPAPI), auf dem Mac liegen sie im Schlüsselbund.
 
 ## Bauen und ausprobieren
 
@@ -54,6 +57,7 @@ dotnet run --project src/MatPixelDesktop
 | --- | --- |
 | `dotnet test tests/MatPixelDesktop.Tests` | Dienst, Dateien, Formate, Installation und der Weg durch das Fenster ohne Bildschirm. `MATPIXEL_SHOTS=<Ordner>` legt Bilder ab. |
 | `node tests/e2e/editor.mjs` | der Editor gegen den lokalen Dienst in der Headless-Shell von Playwright; vorher `dotnet build tests/EditorHost` und `npm ci` in `tests/e2e` |
+| `node tests/e2e/server.mjs <Adresse>` | ein laufendes MatPixel als Verbindung: anmelden, speichern, öffnen, Link, trennen |
 | `node tests/e2e/both.mjs <Adresse>` | ein Bild aus der App geht in einem laufenden MatPixel im Browser weiter und kommt zurück, mit denselben Bildpunkten |
 | `dotnet run --project tests/RealWindow -- <leerer Ordner>` | das echte Fenster mit dem Browser des Systems, auch mit einem Absturz der Seite |
 

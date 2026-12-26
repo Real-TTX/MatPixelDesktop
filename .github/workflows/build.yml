@@ -175,6 +175,9 @@ jobs:
       - name: The same picture here and there
         working-directory: tests/e2e
         run: node both.mjs http://127.0.0.1:7111 --shots ../../shots
+      - name: That server as a connection of the program
+        working-directory: tests/e2e
+        run: node server.mjs http://127.0.0.1:7111 --shots ../../shots
       - uses: actions/upload-artifact@v4
         if: always()
         with:

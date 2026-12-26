@@ -32,7 +32,7 @@
   -->
   <PropertyGroup>
     <MatPixelMajor>0</MatPixelMajor>
-    <MatPixelMinor>1</MatPixelMinor>
+    <MatPixelMinor>2</MatPixelMinor>
 
     <BuildNumber Condition="'$(BuildNumber)' == ''">0</BuildNumber>
     <Channel Condition="'$(Channel)' == ''">local</Channel>
