@@ -35,39 +35,38 @@ try {
   check((await page.evaluate(() => navigator.serviceWorker?.getRegistrations().then((all) => all.length) ?? 0)) === 0, 'no service worker');
   await shot('1-editor');
 
-  // ---- the way of a picture through the editor, when it knows the program around it ------------------------------------------------
-  if (await page.evaluate(() => !!window.matpixel?.host)) {
-    const [photo, own] = [path.join(program.data, 'Größe & Maß.png'), path.join(program.data, 'Größe & Maß.matpixel')];
-    writeFileSync(photo, picture);
-    const state = (isSo, what) => program.has(() => states(program).at(-1) && isSo(states(program).at(-1))).then((is) => check(is, what));
-    program.say('open ' + photo);
-    await state((now) => now.Pictures === 1 && now.Name === 'Größe & Maß', 'a file of the program opens in the editor');
-    program.say('save ' + own);
-    await page.keyboard.press('Control+s');
-    check((await program.line('SAVE')) === 'matpixel Größe & Maß', 'saving asks for a name');
-    check(await program.has(() => existsSync(own)) && readFileSync(own).subarray(0, 2).toString() === 'PK', 'then it lies in the folder');
-    await state((now) => now.Pictures === 1 && now.Unsaved === 0, 'and nothing is unsaved');
-    await shot('2-saved');
+  // ---- the way of a picture through the editor --------------------------------------------------------------------------------------
+  check(await page.evaluate(() => !!window.matpixel?.host), 'and works with it');
+  const [photo, own] = [path.join(program.data, 'Größe & Maß.png'), path.join(program.data, 'Größe & Maß.matpixel')];
+  writeFileSync(photo, picture);
+  const state = (isSo, what) => program.has(() => states(program).at(-1) && isSo(states(program).at(-1))).then((is) => check(is, what));
+  program.say('open ' + photo);
+  await state((now) => now.Pictures === 1 && now.Name === 'Größe & Maß', 'a file of the program opens in the editor');
+  program.say('save ' + own);
+  await page.keyboard.press('Control+s');
+  check((await program.line('SAVE')) === 'matpixel Größe & Maß', 'saving asks for a name');
+  check(await program.has(() => existsSync(own)) && readFileSync(own).subarray(0, 2).toString() === 'PK', 'then it lies in the folder');
+  await state((now) => now.Pictures === 1 && now.Unsaved === 0, 'and nothing is unsaved');
+  await shot('2-saved');
 
-    // Somebody else on the NAS.
-    writeFileSync(own, Buffer.concat([readFileSync(own), Buffer.from('x')]));
-    await page.waitForSelector('dialog[open]', { timeout: 15000 });
-    check(true, 'a change by somebody else is a question');
-    await shot('3-changed');
-    // The question stays: nobody has to answer it before the program can end.
-    const asked = Date.now();
-    program.say('close');
-    check((await program.line('CLOSED')) === 'True', `the editor finishes before the program ends, also with a question open (${Date.now() - asked} ms)`);
-    const size = statSync(own).size;
-    await program.end();
-    program = await start(program.data);
-    await enter();
-    await state((now) => now.Pictures === 1, 'after a restart the picture is there again');
-    await page.waitForSelector('dialog[open]', { timeout: 15000 });
-    check(statSync(own).size === size, 'with its file, which nobody has written over');
-    await shot('4-again');
-    isGood();
-  } else console.log('left out: this editor does not know its host yet');
+  // Somebody else on the NAS.
+  writeFileSync(own, Buffer.concat([readFileSync(own), Buffer.from('x')]));
+  await page.waitForSelector('dialog[open]', { timeout: 15000 });
+  check(true, 'a change by somebody else is a question');
+  await shot('3-changed');
+  // The question stays: nobody has to answer it before the program can end.
+  const asked = Date.now();
+  program.say('close');
+  check((await program.line('CLOSED')) === 'True', `the editor finishes before the program ends, also with a question open (${Date.now() - asked} ms)`);
+  const size = statSync(own).size;
+  await program.end();
+  program = await start(program.data);
+  await enter();
+  await state((now) => now.Pictures === 1, 'after a restart the picture is there again');
+  await page.waitForSelector('dialog[open]', { timeout: 15000 });
+  check(statSync(own).size === size, 'with its file, which nobody has written over');
+  await shot('4-again');
+  isGood();
 
   // ---- what the contract promises, asked by a page of the same origin that is no editor -----------------------------------------------
   await page.goto(new URL('/offline.html', program.address).href);

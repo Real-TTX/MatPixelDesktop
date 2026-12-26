@@ -62,7 +62,16 @@ jobs:
           node editor.mjs
       - name: The real window with the browser of the system
         shell: bash
-        run: dotnet run --project tests/RealWindow -c Release --no-build -- "$RUNNER_TEMP/real-window"
+        run: |
+          mkdir shots
+          trap 'cp "$RUNNER_TEMP"/real-window/*.png shots/' EXIT
+          dotnet run --project tests/RealWindow -c Release --no-build -- "$RUNNER_TEMP/real-window"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: window-windows
+          path: shots/
+          retention-days: 3
       - name: Setup
         shell: pwsh
         run: |
@@ -96,8 +105,15 @@ jobs:
         run: |
           caffeinate -d -u -t 120 & # wakes the display: without one the window cannot start
           # WebKit keeps the pictures of the test in the library of the account, under the name of a program without a bundle.
-          trap 'rm -rf "$RUNNER_TEMP/real-window" ~/Library/WebKit/MatPixel' EXIT
+          rm -rf shots; mkdir shots
+          trap 'cp "$RUNNER_TEMP"/real-window/*.png shots/; rm -rf "$RUNNER_TEMP/real-window" ~/Library/WebKit/MatPixel' EXIT
           dotnet run --project tests/RealWindow -c Release --no-build -- "$RUNNER_TEMP/real-window"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: window-macos
+          path: shots/
+          retention-days: 3
       - name: MatPixel.app
         run: |
           rm -rf publish packed
