@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using MatDesktop;
 using MatPixelDesktop.Controls;
+using MatPixelDesktop.Core.Models;
 using MatPixelDesktop.Core.Storage;
 
 namespace MatPixelDesktop.Pages;
@@ -71,7 +72,7 @@ internal sealed class StartPage : Page
             _shown = now;
             _recentPart.IsVisible = recent.Count > 0;
             _recent.Children.Clear();
-            _recent.Children.AddRange(recent.Select(file => TileOf(file.Path, Ui.When(file.Used!.Value), () => Preview(files, file.Id, file.Path), Ui.MenuItem("x", T("Aus der Liste nehmen", "Take from the list"), () => files.Leave(file.Id)))));
+            _recent.Children.AddRange(recent.Select(TileOf));
         }
         var folders = Window.Core.Folders;
         var parts = _folders.Children.OfType<FolderPart>().ToList();
@@ -83,15 +84,26 @@ internal sealed class StartPage : Page
         foreach (var part in parts) _ = part.FillAsync();
     }
 
-    /// <summary>The one the editor has made, else one of the file.</summary>
-    private byte[]? Preview(FileStore files, string id, string path) => File.Exists(files.PreviewOf(id)) ? File.ReadAllBytes(files.PreviewOf(id)) : Window.Core.Previews.Of(path);
+    /// <summary>One of the last pictures; its small picture is the one the editor has made, else one of the file or the place.</summary>
+    private Tile TileOf(KnownFile file)
+    {
+        var files = Window.Core.Files;
+        var kept = files.PreviewOf(file.Id);
+        var leave = Ui.MenuItem("x", T("Aus der Liste nehmen", "Take from the list"), () => files.Leave(file.Id));
+        if (file.Place is not { } place) return TileOf(file.Path, Ui.When(file.Used!.Value), async () => File.Exists(kept) ? await File.ReadAllBytesAsync(kept) : Window.Core.Previews.Of(file.Path), leave);
+        var name = Window.Core.Connections.Find(place.Connection)?.Name ?? "";
+        return TileOf(place.Name, $"{Ui.When(file.Used!.Value)} · {name}", string.Join(" / ", new[] { name, place.Folder, place.Name }.Where(step => step.Length > 0)), async () => File.Exists(kept) ? await File.ReadAllBytesAsync(kept) : await files.PictureThereAsync(file.Id),
+            () => _ = Window.OpenFilesAsync([(file.Id, place.Name)]), place.Page is { } page ? [Ui.MenuItem("external", T("Im Browser zeigen", "Show in the browser"), () => Ui.OpenExternal(page)), leave] : [leave]);
+    }
 
-    private Tile TileOf(string path, string detail, Func<byte[]?> preview, params MenuItem[] more)
+    private Tile TileOf(string path, string detail, Func<Task<byte[]?>> preview, params MenuItem[] more) =>
+        TileOf(Path.GetFileName(path), detail, path, preview, () => _ = Window.OpenAsync([path]), [Ui.MenuItem("folder-open", OperatingSystem.IsMacOS() ? T("Im Finder zeigen", "Show in Finder") : T("Im Explorer zeigen", "Show in Explorer"), () => Ui.ShowInFolder(path)), .. more]);
+
+    private static Tile TileOf(string name, string detail, string where, Func<Task<byte[]?>> preview, Action open, IReadOnlyList<MenuItem> menu)
     {
         var empty = new MatIcon { Icon = "image", Size = 30, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }.Use(MatIcon.ForegroundProperty, "Mat.TextFaint");
-        var tile = new Tile(Path.GetFileName(path), detail, new Picture(preview, empty), () => _ = Window.OpenAsync([path]),
-            () => [Ui.MenuItem("folder-open", OperatingSystem.IsMacOS() ? T("Im Finder zeigen", "Show in Finder") : T("Im Explorer zeigen", "Show in Explorer"), () => Ui.ShowInFolder(path)), .. more]);
-        ToolTip.SetTip(tile, path);
+        var tile = new Tile(name, detail, new Picture(preview, empty), open, () => menu);
+        ToolTip.SetTip(tile, where);
         return tile;
     }
 
@@ -121,7 +133,7 @@ internal sealed class StartPage : Page
                 if (_shown is not null && _shown.SequenceEqual(pictures)) return;
                 _shown = pictures;
                 _tiles.Children.Clear();
-                _tiles.Children.AddRange(pictures.Select(picture => _page.TileOf(picture.Path, Ui.When(picture.Changed), () => _page.Window.Core.Previews.Of(picture.Path))));
+                _tiles.Children.AddRange(pictures.Select(picture => _page.TileOf(picture.Path, Ui.When(picture.Changed), () => Task.FromResult(_page.Window.Core.Previews.Of(picture.Path)))));
             }
             catch (HostProblem problem)
             {

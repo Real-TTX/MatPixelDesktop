@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using MatDesktop;
+using MatPixelDesktop.Core.Places;
 using MatPixelDesktop.Core.Storage;
 
 namespace MatPixelDesktop.Pages;
@@ -8,9 +9,9 @@ namespace MatPixelDesktop.Pages;
 /// <summary>One page of the window: a title, a line for messages, the content.</summary>
 internal abstract class Page : UserControl
 {
-    protected Page(MainWindow window, string title)
+    protected Page(MainWindow window, string title, string? subtitle = null)
     {
-        (Window, Frame) = (window, new MatPage(title));
+        (Window, Frame) = (window, new MatPage(title, subtitle));
         Content = Frame;
     }
 
@@ -37,7 +38,7 @@ internal abstract class Page : UserControl
         try { await work(); }
         catch (OperationCanceledException) { }
         catch (HttpRequestException) { Say(T("Das Internet ist gerade nicht erreichbar.", "The internet cannot be reached right now."), MatInfoSeverity.Error); }
-        catch (Exception exception) when (exception is HostProblem or IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        catch (Exception exception) when (exception is HostProblem or ConnectException or IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
             Say(exception is HostProblem problem ? problem.Text : exception.Message, MatInfoSeverity.Error);
         }

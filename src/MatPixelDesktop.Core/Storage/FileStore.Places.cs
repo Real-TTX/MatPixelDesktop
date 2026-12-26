@@ -122,6 +122,10 @@ public sealed partial class FileStore
         RecentChanged?.Invoke();
     }
 
+    /// <summary>The small picture the place has; null while it is not there to ask.</summary>
+    public async Task<byte[]?> PictureThereAsync(string id) =>
+        Find(id).Place is { } place && connections.Find(place.Connection)?.State == PlaceState.Ok ? await connections.AskAsync(place.Connection, there => there.PictureAsync(place.Key, "", CancellationToken.None)) : null;
+
     /// <summary>The small picture for the start page, and for the place, which makes none itself.</summary>
     public async Task SavePreviewAsync(string id, byte[] png, CancellationToken cancellation)
     {

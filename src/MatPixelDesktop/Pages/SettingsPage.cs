@@ -1,15 +1,11 @@
 using Avalonia.Controls;
-using Avalonia.Layout;
-using Avalonia.Platform.Storage;
 using MatDesktop;
 using MatPixelDesktop.Core.Business;
-using MatPixelDesktop.Core.Storage;
 
 namespace MatPixelDesktop.Pages;
 
 internal sealed class SettingsPage : Page
 {
-    private readonly ContentControl _connections = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
     /// <summary>Filled from the system every time the page is shown: somebody may have changed it there.</summary>
     private readonly Panel _start = new();
 
@@ -29,7 +25,6 @@ internal sealed class SettingsPage : Page
             Children =
             {
                 Section(T("Aussehen", "Look"), isFirst: true), Rows(new MatSettingRow { Title = T("Erscheinungsbild", "Appearance"), Description = T("Gilt auch im Editor.", "Also in the editor."), Content = theme }), Ui.Card(language),
-                Section(T("Verbindungen", "Connections")), _connections,
                 Section(T("Programm", "Program")), _start
             }
         };
@@ -41,44 +36,9 @@ internal sealed class SettingsPage : Page
 
     public override void Refresh()
     {
-        ShowConnections();
         _start.Children.Clear();
         _start.Children.Add(Rows([.. StartRows()]));
     }
-
-    // ---------------------------------------------------------------------------------------- folders
-
-    private void ShowConnections()
-    {
-        var rows = Window.Core.Folders.Select(folder =>
-        {
-            var row = new MatSettingRow
-            {
-                Title = folder.Name, Description = folder.Path,
-                Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Ui.IconButton("folder-open", T("Öffnen", "Open"), () => Ui.OpenExternal(folder.Path)), Ui.Button("x", T("Trennen", "Disconnect"), () => { Window.Core.Disconnect(folder.Path); ShowConnections(); }) } }
-            };
-            _ = CheckAsync(folder, row);
-            return row;
-        }).ToList();
-        rows.Add(new MatSettingRow { Title = T("NAS oder Ordner", "NAS or folder"), Description = T("Die neuesten Bilder darin stehen auf der Startseite.", "The newest pictures in it are on the start page."), Content = Ui.Button("plug", T("Verbinden", "Connect"), () => _ = ConnectAsync(), isPrimary: rows.Count == 0) });
-        _connections.Content = Rows([.. rows]);
-    }
-
-    private static async Task CheckAsync(PictureFolder folder, MatSettingRow row)
-    {
-        var kind = await Task.Run(() => folder.IsOnNas) ? "NAS" : T("Ordner", "Folder");
-        row.Description = $"{kind} · {folder.Path}";
-        try { await folder.NewestAsync(1); }
-        catch (HostProblem problem) { row.Description = $"{(problem.Code == HostProblem.Gone ? T("Diesen Ordner gibt es nicht mehr.", "This folder is no longer there.") : problem.Text)} {folder.Path}"; }
-    }
-
-    private Task ConnectAsync() => TryAsync(async () =>
-    {
-        var picked = await Window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = T("NAS oder Ordner verbinden", "Connect a NAS or folder") });
-        if (picked.FirstOrDefault()?.TryGetLocalPath() is not { } folder) return;
-        if (Window.Core.Connect(folder)) ShowConnections();
-        else Say(T("Dieser Ordner ist schon verbunden.", "This folder is connected already."), MatInfoSeverity.Info);
-    });
 
     // ---------------------------------------------------------------------------------------- the program
 

@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media.Imaging;
+using MatPixelDesktop.Core.Storage;
 
 namespace MatPixelDesktop.Controls;
 
@@ -10,14 +11,14 @@ internal sealed class Picture : Decorator
     private static readonly SemaphoreSlim Readers = new(3);
     private readonly Image _image = new();
     private readonly Control _empty;
-    private readonly Func<Bitmap?> _read;
+    private readonly Func<Task<Bitmap?>> _read;
     private CancellationTokenSource? _reading;
 
     /// <param name="open">Called on another thread; null when there is no picture.</param>
     /// <param name="empty">Shown until there is one, and for good when there is none.</param>
-    public Picture(Func<byte[]?> open, Control empty)
+    public Picture(Func<Task<byte[]?>> open, Control empty)
     {
-        _read = () => open() is { Length: > 0 } bytes ? new Bitmap(new MemoryStream(bytes)) : null;
+        _read = async () => await open() is { Length: > 0 } bytes ? new Bitmap(new MemoryStream(bytes)) : null;
         _image.IsVisible = false;
         _empty = empty;
         Child = new Panel { Children = { _image, empty } };
@@ -49,7 +50,7 @@ internal sealed class Picture : Decorator
         }
         catch (OperationCanceledException) { }
         // A tile without its picture is still a tile.
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException) { }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or HostProblem) { }
         if (reading.IsCancellationRequested) bitmap?.Dispose();
         else Show(bitmap);
     }

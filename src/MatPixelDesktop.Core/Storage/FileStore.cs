@@ -193,7 +193,7 @@ public sealed partial class FileStore(string indexFile, string previewFolder, Ti
     public async Task<PictureFile> WriteAsync(string id, Stream content, string stamp, CancellationToken cancellation, long? length = null)
     {
         var file = Find(id);
-        // The photo of another app stays as it is: it gets a copy (EditedAsync).
+        // The photo of another app stays as it is: it gets a copy (SaveCopyAsync).
         if (file.Edit is not null) throw new HostProblem(HostProblem.Denied);
         return file.Place is not null ? await WriteThereAsync(id, content, length, stamp, cancellation) : await WriteHereAsync(id, content, stamp, cancellation);
     }

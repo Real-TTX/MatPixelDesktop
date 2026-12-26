@@ -23,7 +23,7 @@ public sealed class WindowTests
 
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
 
-    private static async Task InWindowAsync(Func<Task> run)
+    internal static async Task InWindowAsync(Func<Task> run)
     {
         var session = HeadlessUnitTestSession.StartNew(typeof(WindowTests));
         Exception? wrong = null;
@@ -136,7 +136,7 @@ public sealed class WindowTests
                 Assert.Equal(new Point(start.Bounds.Width, start.Bounds.Height), around.TranslatePoint(new Point(around.Bounds.Width, around.Bounds.Height), start));
             await Shot(window, language, "3-start");
             window.ShowPlace(MainWindow.Place.Settings);
-            await Until(() => Texts(window).Any(text => text.StartsWith(Say("Ordner · ", "Folder · "), StringComparison.Ordinal)));
+            await Until(() => Texts(window).Contains(Say("Programm", "Program")));
             await Shot(window, language, "4-settings");
             window.UseTheme("dark");
             Assert.Equal("dark", (await page.EventAsync("theme", 2)).GetProperty("theme").GetString());
@@ -255,12 +255,12 @@ public sealed class WindowTests
         });
     }
 
-    private static IReadOnlyList<Button> Buttons(Window window) => [.. window.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible)];
-    private static IReadOnlyList<Tile> Tiles(Window window) => [.. window.GetVisualDescendants().OfType<Tile>().Where(tile => tile.IsEffectivelyVisible)];
-    private static IReadOnlyList<string> Texts(Window window) => [.. window.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text ?? "")];
-    private static void Press(Button button) => button.RaiseEvent(new(Button.ClickEvent));
+    internal static IReadOnlyList<Button> Buttons(Window window) => [.. window.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible)];
+    internal static IReadOnlyList<Tile> Tiles(Window window) => [.. window.GetVisualDescendants().OfType<Tile>().Where(tile => tile.IsEffectivelyVisible)];
+    internal static IReadOnlyList<string> Texts(Window window) => [.. window.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text ?? "")];
+    internal static void Press(Button button) => button.RaiseEvent(new(Button.ClickEvent));
 
-    private static async Task Until(Func<bool> isSo, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(isSo))] string what = "")
+    internal static async Task Until(Func<bool> isSo, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(isSo))] string what = "")
     {
         for (var round = 0; round < 300; round++)
         {
@@ -270,7 +270,7 @@ public sealed class WindowTests
         throw new TimeoutException(what);
     }
 
-    private static async Task Shot(Window window, string language, string name)
+    internal static async Task Shot(Window window, string language, string name)
     {
         if (Shots is not { } folder) return;
         await Task.Delay(400);

@@ -17,10 +17,10 @@ using Microsoft.Extensions.Logging;
 
 namespace MatPixelDesktop;
 
-/// <summary>The start page and the settings with their menu, or the editor, which then has the whole window.</summary>
+/// <summary>The start page, the connections and the settings with their menu, or the editor, which then has the whole window.</summary>
 internal sealed class MainWindow : MatWindow
 {
-    public enum Place { Start, Editor, Settings }
+    public enum Place { Start, Editor, Connections, Settings }
 
     private const double BarHeight = MatTitleBar.DefaultHeight, BarHeightOfEditor = 46;
     /// <summary>How long the editor may take to put its pictures away.</summary>
@@ -56,9 +56,11 @@ internal sealed class MainWindow : MatWindow
         {
             [Place.Start] = new MatNavItem("home", T("Start", "Start")),
             [Place.Editor] = new MatNavItem("image", T("Offene Bilder", "Open pictures")),
+            [Place.Connections] = new MatNavItem("plug", T("Verbindungen", "Connections")),
             [Place.Settings] = new MatNavItem("settings", T("Einstellungen", "Settings"))
         };
         _nav.Items.Add(_items[Place.Start]);
+        _nav.Items.Add(_items[Place.Connections]);
         _nav.Settings = _items[Place.Settings];
         _nav.TitleBar = _bar;
         _nav.IsFolded = saved.IsMenuFolded;
@@ -91,6 +93,7 @@ internal sealed class MainWindow : MatWindow
         _restored.Tick += (_, _) => { _restored.Stop(); Core.Session = _state; };
         core.Files.RecentChanged += RefreshSoon;
         core.FoldersChanged += RefreshSoon;
+        core.Connections.Changed += RefreshSoon;
         ShowPlace(Place.Start);
         // What was open is there again, also after a crash.
         if (core.Session.Pictures > 0) _ = TryAsync(ShowEditorAsync);
@@ -117,10 +120,28 @@ internal sealed class MainWindow : MatWindow
             return;
         }
         _place = place;
-        if (!_kept.TryGetValue(place, out var page)) page = _kept[place] = place == Place.Settings ? new SettingsPage(this) : new StartPage(this);
+        if (!_kept.TryGetValue(place, out var page)) page = _kept[place] = place switch { Place.Settings => new SettingsPage(this), Place.Connections => new ConnectionsPage(this), _ => new StartPage(this) };
         _pageHost.Content = page;
         Arrange();
         page.Refresh();
+    }
+
+    /// <summary>The page that connects a server, MatCloud or a MatPhoto.</summary>
+    /// <param name="address">To connect it again.</param>
+    public void ShowConnect(string kind, string? address = null)
+    {
+        _place = Place.Connections;
+        _pageHost.Content = new ConnectPage(this, kind, address);
+        Arrange();
+    }
+
+    /// <summary>Back to the list; the new one is chosen in it.</summary>
+    public void ShowConnected(Connection connection)
+    {
+        ShowPlace(Place.Connections);
+        if (Current is not ConnectionsPage page) return;
+        page.Show(connection.Id);
+        page.Say(F("{0} ist verbunden.", "{0} is connected.", Core.Connections.Find(connection.Id)?.Name ?? ConnectionsPage.NameOf(connection.Kind)));
     }
 
     /// <summary>The editor has everything below a flat title bar.</summary>
@@ -144,7 +165,7 @@ internal sealed class MainWindow : MatWindow
     }
 
     public void ShowInfo() => new MatInfoWindow(new MatInfo("MatPixel Desktop", App.Version, App.Channel, MatState.Custom(T("Auf diesem Computer", "On this computer"), "--mat-success", MatStateMark.None),
-        T("Bilder mit Ebenen bearbeiten. Sie bleiben auf deinem Computer.", "Edit pictures with layers. They stay on your computer."),
+        T("Bilder mit Ebenen bearbeiten. Sie liegen nur dort, wo du sie speicherst.", "Edit pictures with layers. They are only where you save them."),
         [new MatFact(T("Datenordner", "Data folder"), Core.Paths.DataFolder, IsMono: true), .. Core.Web.Folder is { } folder ? [new MatFact("MATPIXEL_WEB", folder, IsMono: true)] : Array.Empty<MatFact>()])
         { Logo = Ui.Logo, OpenLogFolder = () => Ui.OpenExternal(Core.Paths.LogFolder) }).Show(this);
 
@@ -165,6 +186,13 @@ internal sealed class MainWindow : MatWindow
         if (_editor.HasPage) Core.Editor.New();
     });
 
+    /// <summary>The Open dialog of the editor at a place.</summary>
+    public Task BrowseAsync(string place) => TryAsync(async () =>
+    {
+        await ShowEditorAsync();
+        if (_editor.HasPage) Core.Editor.Browse(place);
+    });
+
     public Task PasteAsync() => TryAsync(async () =>
     {
         if (!HasPictureOnClipboard)
@@ -177,24 +205,30 @@ internal sealed class MainWindow : MatWindow
     });
 
     /// <summary>Files of the start page, the command line, the Finder or the mouse. What cannot be opened the start page says.</summary>
-    public Task OpenAsync(IReadOnlyList<string> paths) => TryAsync(async () =>
+    public Task OpenAsync(IReadOnlyList<string> paths) => TryAsync(() => OpenFilesAsync([.. paths.Select(path => (Core.Files.IdOf(path), Path.GetFileName(path)))]));
+
+    /// <param name="named">The files by their ids, with a name for the case that something is wrong.</param>
+    public Task OpenFilesAsync(IReadOnlyList<(string Id, string Name)> named) => TryAsync(async () =>
     {
-        if (paths.Count == 0) return;
+        if (named.Count == 0) return;
         await _isReady;
-        var (files, problems) = (new List<PictureFile>(), new List<(string Path, HostProblem Problem)>());
-        foreach (var path in paths)
+        var (files, problems) = (new List<PictureFile>(), new List<(string Name, HostProblem Problem)>());
+        foreach (var (id, name) in named)
         {
-            try { files.Add(await Task.Run(() => Core.Files.DescribeAsync(Core.Files.IdOf(path)))); }
-            catch (HostProblem problem) { problems.Add((path, problem)); }
+            try { files.Add(await Task.Run(() => Core.Files.DescribeAsync(id))); }
+            catch (HostProblem problem)
+            {
+                problems.Add((name, problem));
+                if (problem.Code == HostProblem.Gone) Core.Files.Leave(id);
+            }
         }
-        foreach (var (path, problem) in problems) if (problem.Code == HostProblem.Gone) Core.Files.Leave(Core.Files.IdOf(path));
         if (files.Count > 0)
         {
             await ShowEditorAsync();
             if (_editor.HasPage) Core.Editor.Open(files);
         }
         if (problems.Count == 0) return;
-        var text = $"{Path.GetFileName(problems[0].Path)}: {problems[0].Problem.Text}";
+        var text = $"{problems[0].Name}: {problems[0].Problem.Text}";
         if (files.Count > 0) await Dialog.TellAsync(this, T("Nicht alles ließ sich öffnen", "Not everything could be opened"), text);
         else
         {
@@ -236,7 +270,7 @@ internal sealed class MainWindow : MatWindow
         else if (Core.Session.Pictures > 0 && !_restored.IsEnabled) _restored.Start();
         var opened = _items[Place.Editor];
         opened.Badge = state.Pictures > 0 ? state.Pictures : null;
-        if (state.Pictures > 0 && !_nav.Items.Contains(opened)) _nav.Items.Add(opened);
+        if (state.Pictures > 0 && !_nav.Items.Contains(opened)) _nav.Items.Insert(1, opened);
         else if (state.Pictures == 0) _nav.Items.Remove(opened);
         ShowTitle();
         if (IsEditing && before.Pictures > 0 && state.Pictures == 0) _ = LeaveWhenEmptyAsync();
@@ -403,6 +437,7 @@ internal sealed class MainWindow : MatWindow
         if (_isReady.IsCompletedSuccessfully && !await Core.Editor.CloseAsync(CloseTime)) Core.LogFor<MainWindow>().LogWarning("The editor did not answer when MatPixel ended");
         Core.Files.RecentChanged -= RefreshSoon;
         Core.FoldersChanged -= RefreshSoon;
+        Core.Connections.Changed -= RefreshSoon;
         _refresh.Stop();
         _restored.Stop();
         Close();
