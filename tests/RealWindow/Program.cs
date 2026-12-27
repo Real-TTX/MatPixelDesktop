@@ -65,14 +65,14 @@ async Task WorkAsync()
 {
     await Until(() => (window = ((IClassicDesktopStyleApplicationLifetime)Application.Current!.ApplicationLifetime!).Windows.OfType<MainWindow>().FirstOrDefault()) is { IsVisible: true }, "the window is there");
     await Task.Delay(500);
-    Picture("1-start");
+    await PictureAsync("1-start");
 
     await window!.ShowEditorAsync();
 #if !WINDOWS
     ((WebKitBrowser)browser!).CountAsSeen();
 #endif
     await Until(async () => await AskAsync("document.querySelector('[data-ready=\"true\"]') ? 'ready' : 'waiting'") == "ready", "the editor is ready");
-    Picture("2-editor");
+    await PictureAsync("2-editor");
     Check(await AskAsync("document.createElement('canvas').getContext('webgl2') ? 'yes' : 'no'") == "yes", "it has the graphics card (WebGL2)");
     Check(int.Parse(await AskAsync("(await (await fetch('/host/fonts', { headers: { 'X-MatPixel': '1' } })).json()).length")) > 5, "it reaches the program");
     // A kept database is the reason for the fixed address and the folder of the browser.
@@ -106,7 +106,7 @@ async Task WorkAsync()
     await window.OpenAsync([second]);
     await Until(async () => await AskAsync("window.matpixel.pictures.length") == $"{before + 2}", "and one more, from the start page");
     await Task.Delay(1000);
-    Picture("2-open");
+    await PictureAsync("2-open");
 
     await HeadAsync();
 
@@ -129,7 +129,7 @@ async Task WorkAsync()
     await Until(() => Head().IsReady, "the head knows the new page");
     window.ShowPlace(MainWindow.Place.Start);
     await Task.Delay(1500);
-    Picture("3-start-again");
+    await PictureAsync("3-start-again");
     window.Closed += (_, _) =>
     {
         closing.Stop();
@@ -217,7 +217,7 @@ async Task ToolsAsync()
     await Hand.DragAsync(slider, [.. Enumerable.Range(0, 12).Select(i => new Avalonia.Point(10 + i * 4, slider.Bounds.Height / 2))]);
     var size = Math.Round(1 + 999 * Math.Pow(slider.Value, 2.6));
     await Until(async () => await AskAsync("matpixel.tools.brush.size") == $"{size}", $"a slider gives the brush its size ({size} px, {began.ElapsedMilliseconds} ms)");
-    Picture("2-tools");
+    await PictureAsync("2-tools");
     Screen("2-tools-screen");
     await Hand.KeyAsync("e");
     await Until(async () => await Tool() == "eraser", "and the page has the keys again");
@@ -304,7 +304,7 @@ async Task SideAsync(OptionBar bar)
     await Hand.DragAsync(side.Layers, [.. Enumerable.Range(0, 11).Select(i => new Avalonia.Point(from.X, from.Y + (4 - from.Y) * i / 10))]);
     await Until(async () => await AskAsync("matpixel.doc.layers.at(-1).id") == id, "one drags it to the top");
     await Until(() => side.Layers.Items[0].Row.Id == id, "and there it stands");
-    Picture("2-side");
+    await PictureAsync("2-side");
     await Hand.KeyAsync("z", Hand.With.Main);
     await Until(() => side.Layers.Items[^1].Row.Id == id, "undo by a key takes it back");
 
@@ -312,7 +312,7 @@ async Task SideAsync(OptionBar bar)
     await Hand.ClickAsync((Visual)((TabItem)tabs.Items[1]!).Header!);
     await Until(() => side.GetVisualDescendants().OfType<HistoryList>().Any(), "the other tab has the history");
     await Task.Delay(300);
-    Picture("2-history");
+    await PictureAsync("2-history");
     await Hand.KeyAsync("b");
     await Until(async () => await Tool() == "brush", "and the page still has the keys");
     await Hand.ClickAsync((Visual)((TabItem)tabs.Items[0]!).Header!);
@@ -331,7 +331,7 @@ async Task FormsAsync()
     await Task.Delay(300);
     await Hand.DragAsync(curve, [.. Enumerable.Range(0, 8).Select(i => new Avalonia.Point(curve.Bounds.Width * 0.5, curve.Bounds.Height * (0.5 - i * 0.03)))]);
     await Until(async () => await AskAsync("matpixel.layer.adjust.all.length") == "3", "the hand bends it");
-    Picture("2-curve");
+    await PictureAsync("2-curve");
     await Hand.KeyAsync("z", Hand.With.Main);
     await Until(async () => await AskAsync("matpixel.layer.adjust?.all.length") == "2", "undo by a key works with a point of it, too");
     window.Core.Editor.Run("undo");
@@ -372,7 +372,7 @@ async Task PenAsync()
     await Hand.PenAsync(browser!.Control, from, to);
     await Until(async () => await AskAsync("!!matpixel.busy") == "false", "a line of the pen");
     var (thin, wide) = (await WidthAsync(90), await WidthAsync(310));
-    Picture("2-pen");
+    await PictureAsync("2-pen");
     Check(thin > 0 && thin * 2 < wide, $"grows with its pressure ({thin} and {wide} pixels)");
     await Hand.PenAsync(browser.Control, from, to, isWiping: true);
     await Until(async () => await WidthAsync(310) < wide / 2, "and its other end wipes");
@@ -467,9 +467,10 @@ async Task CrashAsync()
 #endif
 }
 
-void Picture(string name)
+async Task PictureAsync(string name)
 {
-    if (OperatingSystem.IsMacOS() && Hand.TrafficLight(window!) is var at && Math.Abs(at - MatTitleBar.DefaultHeight / 2) > 1) throw new InvalidOperationException($"the traffic lights are not in the middle of the bar ({at}) at {name}");
+    // A new title (every answer of the page is one here) moves them for a moment.
+    if (OperatingSystem.IsMacOS()) await Until(() => Math.Abs(Hand.TrafficLight(window!) - MatTitleBar.DefaultHeight / 2) <= 1, "the traffic lights are in the middle of the bar");
     Shot.Take(window!, Path.Combine(folder, name + ".png"));
 }
 void Screen(string name) => Shot.TakeScreen(window!, Path.Combine(folder, name + ".png"));

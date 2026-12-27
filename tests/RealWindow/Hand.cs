@@ -138,8 +138,6 @@ internal static class Hand
     {
         var handle = window.TryGetPlatformHandle()!.Handle;
         var button = Send(handle, Selector("standardWindowButton:"), IntPtr.Zero);
-        // As the system does it before it draws: a new title has only marked the bar until then.
-        Send(handle, Selector("layoutIfNeeded"));
         var at = FrameOf(button, Selector("convertRect:toView:"), FrameOf(button, Selector("bounds")), IntPtr.Zero);
         return FrameOf(handle, Selector("frame")).Height - at.Y - at.Height / 2;
     }
