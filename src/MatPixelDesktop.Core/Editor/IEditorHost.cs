@@ -52,6 +52,32 @@ public interface IEditorHost
     /// <param name="name">As the layers name it.</param>
     void DrawSmall(string name, byte[] png);
 
+    /// <param name="card">The form beside the picture, null for none.</param>
+    void DrawCard(EditorForm? card);
+
+    void DrawValues(FormState? values);
+
+    void DrawCounts(FormCounts? counts);
+
+    /// <summary>What the page asks: the window shows a dialog for each.</summary>
+    void Draw(FormStack dialogs);
+
+    void Draw(FormAnswers answers);
+
+    /// <summary>The dialog Open with the places and this computer.</summary>
+    /// <param name="place">Where it begins; null for where the last one was.</param>
+    /// <returns>None when it was cancelled.</returns>
+    Task<IReadOnlyList<PictureFile>> BrowseAsync(bool isLayer, string? place);
+
+    /// <summary>Where a picture goes, and its name.</summary>
+    /// <param name="isForLink">Only places that can give a link.</param>
+    /// <param name="hasComputer">This computer counts, too.</param>
+    /// <returns>Nothing is written yet; null when it was cancelled.</returns>
+    Task<PictureFile?> PickPlaceAsync(string name, bool isForLink, bool hasComputer);
+
+    /// <summary>The dialog with the link of a picture; ends when it is closed.</summary>
+    Task ShareAsync(string file);
+
     /// <summary>Opens a page of a connection in the browser of the system.</summary>
     void Visit(Uri page);
 }

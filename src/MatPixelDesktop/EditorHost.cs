@@ -44,5 +44,21 @@ internal sealed class EditorHost(MainWindow window) : IEditorHost
 
     public void DrawSmall(string name, byte[] png) => Ui.Post(() => window.OnSideSmall(name, png));
 
+    public void DrawCard(EditorForm? card) => Ui.Post(() => window.OnCard(card));
+
+    public void DrawValues(FormState? values) => Ui.Post(() => window.OnCard(values));
+
+    public void DrawCounts(FormCounts? counts) => Ui.Post(() => window.OnCard(counts));
+
+    public void Draw(FormStack dialogs) => Ui.Post(() => window.OnDialogs(dialogs));
+
+    public void Draw(FormAnswers answers) => Ui.Post(() => window.OnDialogs(answers));
+
+    public Task<IReadOnlyList<PictureFile>> BrowseAsync(bool isLayer, string? place) => Dispatcher.UIThread.InvokeAsync(() => window.PickPicturesAsync(isLayer, place));
+
+    public Task<PictureFile?> PickPlaceAsync(string name, bool isForLink, bool hasComputer) => Dispatcher.UIThread.InvokeAsync(() => window.PickPlaceAsync(name, isForLink, hasComputer));
+
+    public Task ShareAsync(string file) => Dispatcher.UIThread.InvokeAsync(() => window.ShareAsync(file));
+
     public void Visit(Uri page) => Ui.Post(() => Ui.OpenExternal(page.AbsoluteUri));
 }

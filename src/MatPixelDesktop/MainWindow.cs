@@ -41,6 +41,7 @@ internal sealed class MainWindow : MatWindow
     private readonly EditorHead _head;
     private readonly MenuBar _menuBar;
     private readonly EditorTools _tools;
+    private readonly FormDialogs _dialogs;
     private readonly EditorView _editor;
     private readonly Task _isReady;
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromMilliseconds(250) };
@@ -84,7 +85,10 @@ internal sealed class MainWindow : MatWindow
         });
         _head.Done += GiveKeysBack;
         _menuBar = new MenuBar(this, () => IsEditing, id => core.Editor.Run(id));
-        _tools = new EditorTools(new ToolOrders((name, data) => core.Editor.Order(name, data)), id => core.Editor.Run(id));
+        var orders = new ToolOrders((name, data) => core.Editor.Order(name, data));
+        _tools = new EditorTools(orders, id => core.Editor.Run(id));
+        // A question belongs to the editor: it waits while the window shows something else or is hidden.
+        _dialogs = new FormDialogs(this, orders, () => IsEditing && IsVisible && !_isClosed);
         _tools.Side.Width = SideColumn.Fit(saved.SideWidth);
         _tools.Side.WidthChosen += width => core.Settings.Update(settings => settings with { SideWidth = width });
         _tools.KeysChanged += () =>
@@ -98,6 +102,7 @@ internal sealed class MainWindow : MatWindow
         foreach (var part in new Control[] { top, _tools.Options, _tools.Column, _tools.Side })
         {
             part.PointerPressed += (_, _) => GiveKeysBack();
+            part.AddHandler(PointerPressedEvent, (_, e) => _tools.LeaveCurve(e.Source), RoutingStrategies.Tunnel);
             part.AddHandler(PointerReleasedEvent, (_, _) => GiveKeysBack(), RoutingStrategies.Bubble, handledEventsToo: true);
         }
         Activated += (_, _) => GiveKeysBack();
@@ -183,6 +188,7 @@ internal sealed class MainWindow : MatWindow
         UseOwnTitleBar();
         (_editor.IsVisible, _head.IsVisible, _pageHost.IsVisible, _nav.IsVisible) = (IsEditing, IsEditing, !IsEditing, !IsEditing);
         _tools.IsEditing = IsEditing;
+        _dialogs.Settle();
         ArrangeBrand();
         _nav.Select(_items[_place]);
         _menuBar.Arrange();
@@ -342,7 +348,21 @@ internal sealed class MainWindow : MatWindow
 
     public void OnTools(ToolSet tools) => _tools.Show(tools);
 
-    public void OnTools(ToolState state) => _tools.Show(state);
+    public void OnTools(ToolState state)
+    {
+        _tools.Show(state);
+        _dialogs.Settle();
+    }
+
+    public void OnCard(EditorForm? card) => _tools.Show(card);
+
+    public void OnCard(FormState? values) => _tools.Show(values);
+
+    public void OnCard(FormCounts? counts) => _tools.Show(counts);
+
+    public void OnDialogs(FormStack dialogs) => _dialogs.Show(dialogs);
+
+    public void OnDialogs(FormAnswers answers) => _dialogs.Show(answers);
 
     public void OnSmall(string picture, byte[] png) => _head.Show(picture, png);
 
@@ -361,6 +381,7 @@ internal sealed class MainWindow : MatWindow
         _head.Forget(isComing);
         _menuBar.Show((HeadState?)null);
         _tools.Forget();
+        _dialogs.Forget();
     }
 
     public void OnShow(HostPage page)
@@ -391,10 +412,52 @@ internal sealed class MainWindow : MatWindow
 
     // ---------------------------------------------------------------------------------------- dialogs and the clipboard
 
+    /// <summary>The window on top: what comes next belongs to it.</summary>
+    private Window Top => _dialogs.Top ?? this;
+
+    /// <summary>What to open in the editor: of a place, or of this computer. Without a connection the dialog of the system is all it takes.</summary>
+    public async Task<IReadOnlyList<PictureFile>> PickPicturesAsync(bool isLayer, string? place)
+    {
+        var (title, folder) = (isLayer ? T("Als Ebene einfügen", "Insert as a layer") : T("Bild öffnen", "Open picture"), (string?)null);
+        if (Core.Connections.All.Count > 0)
+        {
+            var dialog = new BrowseDialog(Core, title, place) { ShowConnect = ShowConnectLater };
+            await dialog.ShowDialog(Top);
+            if (!dialog.WantsComputer) return dialog.Files;
+            folder = dialog.Folder;
+        }
+        var files = new List<PictureFile>();
+        foreach (var path in await PickAsync(title, isMultiple: true, folder)) files.Add(await Task.Run(() => Core.Files.OpenAsync(path)));
+        return files;
+    }
+
+    /// <summary>Where a picture goes, and its name; nothing is written yet.</summary>
+    public async Task<PictureFile?> PickPlaceAsync(string name, bool isForLink, bool hasComputer)
+    {
+        var folder = (string?)null;
+        if (Core.Connections.All.Any(place => SaveDialog.Fits(place, isForLink)))
+        {
+            var dialog = new SaveDialog(Core, name, isForLink, hasComputer) { ShowConnect = ShowConnectLater };
+            await dialog.ShowDialog(Top);
+            if (!dialog.WantsComputer) return dialog.File;
+            (name, folder) = (dialog.PictureName, dialog.Folder);
+        }
+        else if (!hasComputer) return null;
+        return await PickToSaveAsync(name, "matpixel", folder) is { } path ? await Core.Files.DescribeNewAsync(path) : null;
+    }
+
+    public Task ShareAsync(string file) => new LinkDialog(Core.Files, file).ShowDialog(Top);
+
+    /// <summary>After the dialog that led there has closed.</summary>
+    private void ShowConnectLater(string id) => Ui.Post(() =>
+    {
+        if (Core.Connections.Find(id) is { } place) ShowConnect(place.Connection.Kind, place.Connection.Address);
+    });
+
     public async Task<IReadOnlyList<string>> PickAsync(string title, bool isMultiple, string? folder = null)
     {
         static string[] Patterns(IEnumerable<string> endings) => [.. endings.Select(ending => "*" + ending)];
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        var files = await Top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = title, AllowMultiple = isMultiple, SuggestedStartLocation = await FolderAsync(folder ?? Core.Settings.Read().LastFolder),
             FileTypeFilter = [new FilePickerFileType(T("Bilder", "Pictures")) { Patterns = Patterns([PictureTypes.Own, .. PictureTypes.Others]), AppleUniformTypeIdentifiers = ["public.image", "info.schmoldt.matpixel.document", "com.adobe.photoshop-image"] }, FilePickerFileTypes.All]
@@ -404,11 +467,12 @@ internal sealed class MainWindow : MatWindow
         return paths;
     }
 
-    public async Task<string?> PickToSaveAsync(string name, string type)
+    /// <param name="folder">Where the dialog begins; else where the last one ended.</param>
+    public async Task<string?> PickToSaveAsync(string name, string type, string? folder = null)
     {
-        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        var file = await Top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = T("Speichern unter", "Save as"), SuggestedFileName = name + PictureTypes.Written[type].Ending, DefaultExtension = type, ShowOverwritePrompt = true, SuggestedStartLocation = await FolderAsync(Core.Settings.Read().LastFolder),
+            Title = T("Speichern unter", "Save as"), SuggestedFileName = name + PictureTypes.Written[type].Ending, DefaultExtension = type, ShowOverwritePrompt = true, SuggestedStartLocation = await FolderAsync(folder ?? Core.Settings.Read().LastFolder),
             FileTypeChoices = [new FilePickerFileType(PictureTypes.Written[type].Name) { Patterns = ["*." + type] }]
         });
         if (file?.TryGetLocalPath() is not { } path) return null;
@@ -477,7 +541,7 @@ internal sealed class MainWindow : MatWindow
     {
         base.OnKeyDown(e);
         // In a field of the window they mean the text.
-        if (IsEditing && _tools.HasKeys) return;
+        if (IsEditing && _tools is { HasKeys: true, IsOnCurve: false }) return;
         // While somebody edits the page has the keys, except for a moment after a click on the title bar.
         if (IsEditing && !e.Handled && _head is { IsReady: true, Menus: { } menus } && EditorKeys.CommandOf(e, menus.Keys) is { } command)
         {
@@ -498,6 +562,12 @@ internal sealed class MainWindow : MatWindow
             case Key.OemComma: ShowPlace(Place.Settings); break;
             default: e.Handled = false; break;
         }
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == IsVisibleProperty && IsVisible) Ui.Post(() => _dialogs?.Settle());
     }
 
     protected override void OnSizeChanged(SizeChangedEventArgs e)

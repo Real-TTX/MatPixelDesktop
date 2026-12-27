@@ -311,7 +311,7 @@ public sealed partial class EditorService : IAsyncDisposable
         app.MapGet(PagePath, (HttpContext http) =>
         {
             http.Response.Headers.CacheControl = "no-store";
-            return Results.Text(EditorPage.Make(_web, _version, new HostInfo("MatPixel", HostInfo.System, Pictures.Reads, Pictures.Writes, ["head", "tools", "side"]), _theme, Language), "text/html; charset=utf-8");
+            return Results.Text(EditorPage.Make(_web, _version, new HostInfo("MatPixel", HostInfo.System, Pictures.Reads, Pictures.Writes, ["head", "tools", "side", "values", "dialogs"]), _theme, Language), "text/html; charset=utf-8");
         });
         // The other pages of MatPixel are those of a server. An answer without content leaves the editor where it is.
         app.MapGet("/", () =>
@@ -325,6 +325,7 @@ public sealed partial class EditorService : IAsyncDisposable
         MapLinks(app);
         MapSettings(app);
         MapHead(app);
+        MapForms(app);
         app.MapGet(EventPath, (Delegate)SendEventsAsync);
         app.MapPost("/host/state", async (HttpContext http) =>
         {
@@ -417,7 +418,7 @@ public sealed partial class EditorService : IAsyncDisposable
     }
 
     /// <summary>What the page calls a picture, as the name of a file on every system.</summary>
-    internal static string FileName(string? name)
+    public static string FileName(string? name)
     {
         var clean = string.Concat((name ?? "").Trim().Select(letter => letter < ' ' || "<>:\"/\\|?*".Contains(letter) ? '-' : letter)).TrimEnd('.', ' ');
         return clean.Length == 0 ? T("Unbenannt", "Untitled") : clean[..Math.Min(clean.Length, 120)];

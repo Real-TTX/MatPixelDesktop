@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -10,11 +11,13 @@ namespace MatPixelDesktop.Browser;
 /// <summary>WKWebView (Safari's engine) as a native view, without a binding library.</summary>
 internal sealed class WebKitBrowser(BrowserOptions options) : NativeControlHost, IBrowser
 {
-    private static IntPtr _delegateType, _frameType;
+    private static IntPtr _delegateType, _frameType, _viewType;
     /// <summary>There is one editor, and macOS calls a function without an object of .NET.</summary>
     private static WebKitBrowser? _only;
     private readonly TaskCompletionSource _isMade = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private IntPtr _view, _delegate;
+    /// <summary>A pen is near, and it is the end that wipes.</summary>
+    private bool _isPen, _isWiping;
 
     public Control Control => this;
     public event Action? Crashed;
@@ -79,7 +82,7 @@ internal sealed class WebKitBrowser(BrowserOptions options) : NativeControlHost,
             Send(configuration, Selector("setWebsiteDataStore:"), Send(Class("WKWebsiteDataStore"), Selector("dataStoreForIdentifier:"), Send(Send(Class("NSUUID"), Selector("alloc")), Selector("initWithUUIDString:"), Text(id))));
         }
         var size = new Rectangle(0, 0, 800, 600);
-        _view = Send(Send(Class("WKWebView"), Selector("alloc")), Selector("initWithFrame:configuration:"), size, configuration);
+        _view = Send(Send(ViewType(), Selector("alloc")), Selector("initWithFrame:configuration:"), size, configuration);
         Send(configuration, Selector("release"));
         _delegate = Send(Send(DelegateType(), Selector("alloc")), Selector("init"));
         Send(_view, Selector("setNavigationDelegate:"), _delegate);
@@ -110,6 +113,44 @@ internal sealed class WebKitBrowser(BrowserOptions options) : NativeControlHost,
 
     [UnmanagedCallersOnly]
     private static void OnKey(IntPtr self, IntPtr command, IntPtr key) { }
+
+    // ---------------------------------------------------------------------------------------- a pen
+
+    /// <summary>The web view that also tells the page how hard a pen presses: to WebKit it is a mouse (docs/HOST.md of MatPixel, "A pen on a Mac").</summary>
+    private static unsafe IntPtr ViewType()
+    {
+        if (_viewType != IntPtr.Zero) return _viewType;
+        var type = NewClass(Class("WKWebView"), "MatPixelWebView", 0);
+        delegate* unmanaged<IntPtr, IntPtr, IntPtr, void> onMouse = &OnMouse;
+        foreach (var name in new[] { "mouseDown:", "mouseDragged:", "mouseMoved:", "mouseUp:", "tabletProximity:" }) AddMethod(type, Selector(name), (IntPtr)onMouse, "v@:@");
+        Register(type);
+        return _viewType = type;
+    }
+
+    [UnmanagedCallersOnly]
+    private static unsafe void OnMouse(IntPtr self, IntPtr command, IntPtr e)
+    {
+        const int Up = 2, Proximity = 24;
+        var type = (int)Send(e, Selector("type"));
+        // The end of a touch is one with the last pressure, not with none.
+        if (type != Up) _only?.TellPen(e, type == Proximity);
+        ((delegate* unmanaged<IntPtr, IntPtr, IntPtr, void>)Method(Class("WKWebView"), command))(self, command, e);
+        if (type == Up) _only?.TellPen(e, isProximity: false);
+    }
+
+    /// <summary>Before the browser hears of the same movement.</summary>
+    private void TellPen(IntPtr e, bool isProximity)
+    {
+        // Of a mouse, a point of a pen, or a pen that comes or goes.
+        const int Point = 1, ComesOrGoes = 2, Eraser = 3;
+        var kind = isProximity ? ComesOrGoes : (int)Send(e, Selector("subtype"));
+        if (kind == ComesOrGoes) _isWiping = (int)Send(e, Selector("pointingDeviceType")) == Eraser;
+        var isPen = kind == Point || (kind == ComesOrGoes && SendBool(e, Selector("isEnteringProximity")));
+        if (!isPen && !_isPen) return;
+        _isPen = isPen;
+        var pressure = kind == Point ? SendFloat(e, Selector("pressure")) : 0;
+        _ = RunAsync($"window.matpixel?.takePen({(isPen ? pressure.ToString("0.####", CultureInfo.InvariantCulture) : "null")}, {(_isWiping ? "true" : "false")})");
+    }
 
     /// <summary>A class of Objective-C with the two calls that matter here.</summary>
     private static unsafe IntPtr DelegateType()

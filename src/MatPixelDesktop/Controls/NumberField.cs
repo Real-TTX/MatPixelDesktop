@@ -13,14 +13,20 @@ namespace MatPixelDesktop.Controls;
 internal sealed class NumberField : TextBox
 {
     private readonly ToolOption _option;
+    private readonly bool _isInForm;
     private double _value;
     private bool _isChanged, _isShowing;
 
-    public NumberField(ToolOption option)
+    /// <param name="isInForm">As large as the other fields of a dialog, whose buttons take Enter and Escape.</param>
+    public NumberField(ToolOption option, bool isInForm = false)
     {
-        _option = option;
-        (MinHeight, Height, Width, Padding, VerticalContentAlignment, VerticalAlignment, MaxLength) = (0, 28, 54, new Thickness(8, 0), VerticalAlignment.Center, VerticalAlignment.Center, 8);
-        this.Named(option.Label).Use(FontSizeProperty, "Mat.FontSizeSm");
+        (_option, _isInForm, MaxLength) = (option, isInForm, 8);
+        if (!isInForm)
+        {
+            (MinHeight, Height, Width, Padding, VerticalContentAlignment, VerticalAlignment) = (0, 28, 54, new Thickness(8, 0), VerticalAlignment.Center, VerticalAlignment.Center);
+            this.Use(FontSizeProperty, "Mat.FontSizeSm");
+        }
+        this.Named(option.Label);
         TextChanging += (_, _) => Read();
     }
 
@@ -63,6 +69,7 @@ internal sealed class NumberField : TextBox
         base.OnGotFocus(e);
         if (e.NavigationMethod == NavigationMethod.Unspecified && ChoiceBox.IsListOpen) TopLevel.GetTopLevel(this)?.FocusManager?.ClearFocus();
         else Typing?.Invoke();
+        if (_isInForm && e.NavigationMethod != NavigationMethod.Pointer) SelectAll();
     }
 
     protected override void OnLostFocus(RoutedEventArgs e)
@@ -81,7 +88,7 @@ internal sealed class NumberField : TextBox
     {
         switch (e.Key)
         {
-            case Key.Enter or Key.Escape:
+            case Key.Enter or Key.Escape when !_isInForm:
                 TopLevel.GetTopLevel(this)?.FocusManager?.ClearFocus();
                 break;
             case Key.Up or Key.Down:

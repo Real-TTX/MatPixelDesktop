@@ -10,6 +10,7 @@ using MatPixelDesktop;
 using MatPixelDesktop.Browser;
 using MatPixelDesktop.Controls;
 using MatPixelDesktop.Core.Infrastructure;
+using MatPixelDesktop.Dialogs;
 using SkiaSharp;
 using static MatPixelDesktop.Browser.ObjectiveC;
 using static Report;
@@ -22,7 +23,7 @@ Directory.CreateDirectory(folder);
 Environment.SetEnvironmentVariable(AppPaths.DataVariable, Path.Combine(folder, "data"));
 IBrowser? browser = null;
 MainWindow? window = null;
-var (closing, isClosed) = (new Stopwatch(), false);
+var (closing, isClosed, isPretending) = (new Stopwatch(), false, false);
 var make = Browsers.Make;
 Browsers.Make = options => browser = make(options);
 using var limit = new Timer(_ => { Console.WriteLine("WRONG: it takes longer than 180 seconds"); Environment.Exit(3); }, null, TimeSpan.FromSeconds(180), Timeout.InfiniteTimeSpan);
@@ -147,6 +148,7 @@ async Task HeadAsync()
     if (!Hand.HasKeys)
     {
         Console.WriteLine("the screen is locked: the window only pretends to be the active one");
+        isPretending = true;
         Hand.Pretend(window!);
         await Task.Delay(500);
     }
@@ -262,6 +264,7 @@ async Task ToolsAsync()
     await Hand.ClickAsync(bar.GetVisualDescendants().OfType<Button>().First(one => (one.Content as MatDesktop.MatIcon)?.Icon == "plus"));
     await Until(async () => await AskAsync("matpixel.engine.view.z") != "1", "and one brings the picture closer");
     await SideAsync(bar);
+    await FormsAsync();
 
     static Button Button(Visual part, string tag) => part.GetVisualDescendants().OfType<Button>().Single(one => one.Tag as string == tag);
     static List<T> Find<T>(Visual part) where T : Control => [.. part.GetVisualDescendants().OfType<T>()];
@@ -317,6 +320,71 @@ async Task SideAsync(OptionBar bar)
     List<LayerTile> Tiles() => [.. side.GetVisualDescendants().OfType<LayerTile>().Where(tile => tile.IsEffectivelyVisible)];
 }
 
+// The values beside the picture, a question of the editor, and a pen on a Mac.
+async Task FormsAsync()
+{
+    var side = window!.GetVisualDescendants().OfType<SideColumn>().Single();
+    window.Core.Editor.Run("adjustCurves");
+    await Until(() => side.Values.GetVisualDescendants().OfType<CurveField>().Any(one => one.IsEffectivelyVisible), "the curve of an adjustment stands in the column");
+    var curve = side.Values.GetVisualDescendants().OfType<CurveField>().Single();
+    await Task.Delay(300);
+    await Hand.DragAsync(curve, [.. Enumerable.Range(0, 8).Select(i => new Avalonia.Point(curve.Bounds.Width * 0.5, curve.Bounds.Height * (0.5 - i * 0.03)))]);
+    await Until(async () => await AskAsync("matpixel.layer.adjust.all.length") == "3", "the hand bends it");
+    Picture("2-curve");
+    await Hand.KeyAsync("z", Hand.With.Main);
+    await Until(async () => await AskAsync("matpixel.layer.adjust?.all.length") == "2", "undo by a key works with a point of it, too");
+    window.Core.Editor.Run("undo");
+    await Until(async () => await Layers() == 3, "and takes the adjustment back");
+    await Until(() => side.Values.Card is null, "the values are gone with it");
+
+    window.Core.Editor.Run("imageSize");
+    await Until(async () => await Dialogs() == 1, "a question of the editor is a window");
+    var dialog = window.OwnedWindows.OfType<FormDialog>().Single();
+    await Until(() => dialog.View.First?.IsFocused == true, "one can write at once");
+    Screen("2-question");
+    foreach (var digit in new[] { "4", "0", "0" }) await Hand.KeyAsync(digit);
+    await Hand.KeyAsync("enter");
+    await Until(async () => await Dialogs() == 0, "Enter answers it");
+    await Until(async () => await AskAsync("matpixel.busy + ' ' + matpixel.doc.width + ' ' + matpixel.doc.height") == "false 400 400", "the picture is as large as somebody typed");
+    await AskAsync("matpixel.setTool('hand')");
+    await Hand.KeyAsync("b");
+    await Until(async () => await Tool() == "brush", "and the page has the keys");
+    if (OperatingSystem.IsMacOS()) await PenAsync();
+    for (var steps = 0; steps < 6 && await AskAsync("matpixel.doc.width") == "400"; steps++)
+    {
+        window.Core.Editor.Run("undo");
+        await Task.Delay(300);
+    }
+    await Until(async () => await AskAsync("matpixel.doc.width + ' ' + matpixel.doc.layers.length") == "2 3", "undo makes it small again");
+}
+
+// To WebKit a pen is a mouse: how hard it presses comes from the program.
+async Task PenAsync()
+{
+    window!.Core.Editor.Run("addLayer");
+    await Until(async () => await Layers() == 4, "a layer for the pen");
+    await AskAsync("matpixel.setSetting('size', 60), matpixel.setSetting('hardness', 1), matpixel.setColour('fore', { r: 0, g: 0, b: 0 })");
+    window.Core.Editor.Run("fit");
+    await Task.Delay(500);
+    var (from, to) = (await AtAsync(60, 200), await AtAsync(340, 200));
+    await Hand.PenAsync(browser!.Control, from, to);
+    await Until(async () => await AskAsync("matpixel.busy") == "false", "a line of the pen");
+    var (thin, wide) = (await WidthAsync(90), await WidthAsync(310));
+    Picture("2-pen");
+    Check(thin > 0 && thin * 2 < wide, $"grows with its pressure ({thin} and {wide} pixels)");
+    await Hand.PenAsync(browser.Control, from, to, isWiping: true);
+    await Until(async () => await WidthAsync(310) < wide / 2, "and its other end wipes");
+    Check(await Tool() == "brush" && await AskAsync("matpixel.pen") == "null", "then it is gone, and the tool is the same");
+
+    async Task<Avalonia.Point> AtAsync(int x, int y)
+    {
+        var at = (await AskAsync($"(() => {{ const r = document.querySelector('.mp-canvas').getBoundingClientRect(), v = matpixel.engine.view, z = document.querySelector('.mp-canvas').width / r.width; return [r.left + (v.x + {x} * v.z) / z, r.top + (v.y + {y} * v.z) / z].join(' '); }})()")).Split(' ');
+        return new Avalonia.Point(double.Parse(at[0], System.Globalization.CultureInfo.InvariantCulture), double.Parse(at[1], System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    async Task<int> WidthAsync(int x) => int.Parse(await AskAsync($"await (async () => {{ await matpixel.engine.prepare?.(matpixel.doc); let k = 0; for (let y = 0; y < 400; y++) {{ const p = matpixel.engine.pixel({x}, y); if (p[0] + p[1] + p[2] < 60 && p[3] > 200) {{ k++; }} }} return k; }})()"));
+}
+
 // What only a window of Windows has: menus that open above the page.
 async Task WindowsHeadAsync(EditorHead head)
 {
@@ -357,7 +425,14 @@ async Task WindowsHeadAsync(EditorHead head)
 
 async Task<int> Layers() => int.TryParse(await AskAsync("matpixel.doc.layers.length"), out var count) ? count : -1;
 async Task<string> Tool() => await AskAsync("matpixel.tool");
-async Task<int> Dialogs() => int.TryParse(await AskAsync("document.querySelectorAll('dialog[open]').length"), out var count) ? count : -1;
+// The questions are windows. Behind a locked screen the one in front has to be told that it is.
+async Task<int> Dialogs()
+{
+    if (await AskAsync("document.querySelectorAll('dialog').length") != "0") throw new InvalidOperationException("the page has a dialog of its own");
+    var open = window!.OwnedWindows.OfType<FormDialog>().Where(dialog => dialog.IsActive || isPretending).ToList();
+    if (isPretending) Hand.Pretend(open.LastOrDefault() as Window ?? window);
+    return open.Count;
+}
 
 // Runs an expression in the page. It answers over the service, because WKWebView would need a block for it.
 async Task<string> AskAsync(string expression)

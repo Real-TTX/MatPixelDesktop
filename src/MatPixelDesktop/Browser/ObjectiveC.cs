@@ -41,6 +41,8 @@ internal static class ObjectiveC
     [DllImport(Library, EntryPoint = "objc_allocateClassPair")] public static extern IntPtr NewClass(IntPtr parent, string name, nuint extra);
     [DllImport(Library, EntryPoint = "objc_registerClassPair")] public static extern void Register(IntPtr type);
     [DllImport(Library, EntryPoint = "class_addMethod")][return: MarshalAs(UnmanagedType.I1)] public static extern bool AddMethod(IntPtr type, IntPtr selector, IntPtr method, string types);
+    [DllImport(Library, EntryPoint = "class_getMethodImplementation")] public static extern IntPtr Method(IntPtr type, IntPtr selector);
+    [DllImport(Library, EntryPoint = "objc_msgSend")] public static extern float SendFloat(IntPtr receiver, IntPtr selector);
     [DllImport(Library, EntryPoint = "objc_autoreleasePoolPush")] public static extern IntPtr PushPool();
     [DllImport(Library, EntryPoint = "objc_autoreleasePoolPop")] public static extern void PopPool(IntPtr pool);
     [DllImport(Library, EntryPoint = "objc_msgSend")] public static extern IntPtr Send(IntPtr receiver, IntPtr selector);

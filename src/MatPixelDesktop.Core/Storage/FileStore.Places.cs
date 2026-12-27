@@ -127,7 +127,18 @@ public sealed partial class FileStore
         Find(id).Place is { } place && connections.Find(place.Connection)?.State == PlaceState.Ok ? (await connections.AskAsync(place.Connection, there => there.PictureAsync(place.Key, "", CancellationToken.None)))?.Content : null;
 
     /// <summary>For a place without small pictures: those the editor has made on this computer, as long as the files are the same.</summary>
-    internal IReadOnlyList<PlaceItem> WithPreviews(string connection, IReadOnlyList<PlaceItem> items)
+    /// <summary>What lies in a place, with the small pictures this computer has of it.</summary>
+    public async Task<PlaceList> ListAsync(string connection, PlaceQuery query, CancellationToken cancellation)
+    {
+        var list = await connections.AskAsync(connection, place => place.ListAsync(query, cancellation));
+        return list with { Items = WithPreviews(connection, list.Items) };
+    }
+
+    /// <summary>The small picture of a file there; null when there is none.</summary>
+    public async Task<PlacePicture?> PictureAsync(string connection, string key, string version, CancellationToken cancellation) =>
+        await connections.AskAsync(connection, place => place.PictureAsync(key, version, cancellation)) ?? (PreviewThere(connection, key) is { } own ? new PlacePicture(own) : null);
+
+    private IReadOnlyList<PlaceItem> WithPreviews(string connection, IReadOnlyList<PlaceItem> items)
     {
         if (items.All(item => item.Stamp.Length == 0)) return items;
         var known = _index.Read().Files.Where(file => file.Place?.Connection == connection).ToLookup(file => file.Place!.Key);
@@ -135,7 +146,7 @@ public sealed partial class FileStore
             ? item with { Picture = picture.LastWriteTimeUtc.Ticks.ToString("x", System.Globalization.CultureInfo.InvariantCulture) } : item)];
     }
 
-    internal byte[]? PreviewThere(string connection, string key)
+    private byte[]? PreviewThere(string connection, string key)
     {
         if (_index.Read().Files.FirstOrDefault(file => file.Place is { } place && place.Connection == connection && place.Key == key) is not { } file) return null;
         try { return File.ReadAllBytes(PreviewOf(file.Id)); }

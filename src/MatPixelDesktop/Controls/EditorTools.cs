@@ -12,6 +12,9 @@ internal sealed class EditorTools : IOptionOrders
     private ToolState? _state;
     private (bool IsNew, LayerState? State) _layers;
     private HistoryState? _history;
+    private (bool IsNew, EditorForm? Form) _card;
+    private FormState? _values;
+    private FormCounts? _counts;
     private bool _isEditing, _hasPicture, _isAsked, _isNarrow, _isSideOpen;
 
     /// <param name="orders">On the way to the page.</param>
@@ -91,6 +94,31 @@ internal sealed class EditorTools : IOptionOrders
         Arrange();
     }
 
+    /// <summary>A click in one of the parts: the keys do not stay with the curve.</summary>
+    public void LeaveCurve(object? clicked) => Side.Values.Form?.LeaveCurve(clicked);
+
+    /// <summary>The keys belong to a point of the curve; the commands of the editor go on.</summary>
+    public bool IsOnCurve => Side.Values.Form?.IsOnCurve == true;
+
+    /// <summary>What is open beside the picture.</summary>
+    public void Show(EditorForm? card)
+    {
+        _card = (true, card);
+        ShowSide();
+    }
+
+    public void Show(FormState? values)
+    {
+        _values = values;
+        ShowSide();
+    }
+
+    public void Show(FormCounts? counts)
+    {
+        _counts = counts;
+        ShowSide();
+    }
+
     /// <summary>The page says these before the state that answers an order: until then they may be older than what somebody has just done.</summary>
     public void Show(LayerState? layers)
     {
@@ -109,7 +137,14 @@ internal sealed class EditorTools : IOptionOrders
         if (_orders.IsWaiting) return;
         if (_layers.IsNew) Side.Show(_layers.State);
         if (_history is not null) Side.Show(_history);
-        (_layers, _history) = (default, null);
+        if (_card.IsNew)
+        {
+            Side.Show(_card.Form);
+            Arrange();
+        }
+        if (_values is not null) Side.Show(_values);
+        if (_counts is not null) Side.Show(_counts);
+        (_layers, _history, _card, _values, _counts) = (default, null, default, null, null);
     }
 
     public void Show(HeadMenus menus) => Options.Show(menus);
@@ -127,7 +162,8 @@ internal sealed class EditorTools : IOptionOrders
     {
         _orders.Forget();
         Side.Forget();
-        (_state, _layers, _history) = (null, default, null);
+        Side.Show((EditorForm?)null);
+        (_state, _layers, _history, _card, _values, _counts) = (null, default, null, default, null, null);
         Arrange();
     }
 
@@ -135,7 +171,8 @@ internal sealed class EditorTools : IOptionOrders
     private void Arrange()
     {
         Column.IsVisible = Options.IsVisible = _isEditing && _state?.Bare != true;
-        Side.IsVisible = Options.IsVisible && (!_isNarrow || _isSideOpen);
+        // The values of a filter wait for an answer: they are there whatever is hidden.
+        Side.IsVisible = (Options.IsVisible && (!_isNarrow || _isSideOpen)) || (_isEditing && Side.Values.Card is not null);
         Options.ShowSide(_isNarrow, _isSideOpen);
         Column.IsEnabled = Options.IsEnabled = Side.IsEnabled = _state is not null && _hasPicture && !_isAsked;
     }

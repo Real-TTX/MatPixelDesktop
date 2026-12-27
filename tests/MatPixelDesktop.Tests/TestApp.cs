@@ -110,6 +110,18 @@ public sealed class TestHost : IEditorHost
     public void Draw(HistoryState history) => History = history;
     public void Draw(Palette palette) => Palette = palette;
     public void DrawSmall(string name, byte[] png) => Small[name] = png;
+    public (EditorForm? Card, FormState? Values, FormCounts? Counts, FormStack? Dialogs, FormAnswers? Answers) Forms { get; private set; }
+    public void DrawCard(EditorForm? card) => Forms = Forms with { Card = card };
+    public void DrawValues(FormState? values) => Forms = Forms with { Values = values };
+    public void DrawCounts(FormCounts? counts) => Forms = Forms with { Counts = counts };
+    public void Draw(FormStack dialogs) => Forms = Forms with { Dialogs = dialogs };
+    public void Draw(FormAnswers answers) => Forms = Forms with { Answers = answers };
+    /// <summary>What the dialogs with the places give.</summary>
+    public IReadOnlyList<PictureFile> Browsed { get; set; } = [];
+    public PictureFile? Placed { get; set; }
+    public Task<IReadOnlyList<PictureFile>> BrowseAsync(bool isLayer, string? place) { Asked.Add($"browse {isLayer} {place}"); return Task.FromResult(Browsed); }
+    public Task<PictureFile?> PickPlaceAsync(string name, bool isForLink, bool hasComputer) { Asked.Add($"place {name} {isForLink} {hasComputer}"); return Task.FromResult(Placed); }
+    public Task ShareAsync(string file) { Asked.Add($"share {file}"); return Task.CompletedTask; }
     public void Visit(Uri page) => Asked.Add($"visit {page.AbsoluteUri}");
 }
 

@@ -123,6 +123,63 @@ internal static class Hand
         Send(window, Selector("sendEvent:"), e);
     }
 
+    private const string Graphics = "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics";
+    [DllImport(Graphics)] private static extern void CGEventSetIntegerValueField(IntPtr e, uint field, long value);
+    [DllImport(Graphics)] private static extern void CGEventSetDoubleValueField(IntPtr e, uint field, double value);
+    [DllImport(Graphics)] private static extern void CGEventSetType(IntPtr e, uint type);
+    [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "objc_msgSend")] private static extern IntPtr Hit(IntPtr view, IntPtr selector, double x, double y);
+
+    /// <summary>A line of a pen on a Mac, pressed harder and harder: straight to the view, as the system does it when the window is the active one.</summary>
+    /// <param name="isWiping">With its other end.</param>
+    public static async Task PenAsync(Visual target, Point from, Point to, bool isWiping = false)
+    {
+        const int Steps = 20;
+        var view = IntPtr.Zero;
+        Near(isNear: true);
+        Draw(5, from, 0);
+        Draw(1, from, 0.05);
+        for (var i = 1; i <= Steps; i++)
+        {
+            await Task.Delay(25);
+            Draw(6, from + (to - from) * i / Steps, 0.05 + 0.95 * i / Steps);
+        }
+        Draw(2, to, 0);
+        await Task.Delay(100);
+        Near(isNear: false);
+
+        void Near(bool isNear)
+        {
+            var (raw, _) = Make(5, from, 0);
+            // kCGEventTabletProximity, then kCGTabletProximityEventPointerType and …EnterProximity
+            CGEventSetType(raw, 24);
+            CGEventSetIntegerValueField(raw, 36, isWiping ? 3 : 1);
+            CGEventSetIntegerValueField(raw, 38, isNear ? 1 : 0);
+            Send(view, Selector("tabletProximity:"), Send(Class("NSEvent"), Selector("eventWithCGEvent:"), raw));
+        }
+
+        void Draw(uint kind, Point at, double pressure)
+        {
+            var (raw, _) = Make(kind, at, pressure);
+            // kCGMouseEventSubtype: a point of a tablet; kCGMouseEventPressure and kCGTabletEventPointPressure
+            CGEventSetIntegerValueField(raw, 7, 1);
+            CGEventSetDoubleValueField(raw, 2, pressure);
+            CGEventSetDoubleValueField(raw, 19, pressure);
+            Send(view, Selector(kind switch { 1 => "mouseDown:", 2 => "mouseUp:", 5 => "mouseMoved:", _ => "mouseDragged:" }), Send(Class("NSEvent"), Selector("eventWithCGEvent:"), raw));
+        }
+
+        (IntPtr Raw, IntPtr Event) Make(uint kind, Point at, double pressure)
+        {
+            var top = TopLevel.GetTopLevel(target)!;
+            var point = target.TranslatePoint(at, top)!.Value;
+            var window = top.TryGetPlatformHandle()!.Handle;
+            var (x, y) = (point.X, top.Bounds.Height - point.Y);
+            if (view == IntPtr.Zero) view = Hit(Send(window, Selector("contentView")), Selector("hitTest:"), x, y);
+            var e = MouseEvent(Class("NSEvent"), Selector("mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:"), kind, x, y, 0, Environment.TickCount64 / 1000.0,
+                Send(window, Selector("windowNumber")), IntPtr.Zero, 0, 1, (float)pressure);
+            return (Send(e, Selector("CGEvent")), e);
+        }
+    }
+
     private static IntPtr Application => Send(Class("NSApplication"), Selector("sharedApplication"));
 
     private static void PressOnMac(string key, With with)
@@ -147,7 +204,6 @@ internal static class Hand
     [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "objc_msgSend")][return: MarshalAs(UnmanagedType.I1)] private static extern bool Performs(IntPtr target, IntPtr selector, IntPtr e);
     [DllImport("/usr/lib/libobjc.A.dylib")] private static extern IntPtr class_replaceMethod(IntPtr type, IntPtr selector, IntPtr function, string types);
     [DllImport("/usr/lib/libobjc.A.dylib")] private static extern IntPtr object_getClass(IntPtr thing);
-    [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "class_getMethodImplementation")] private static extern IntPtr Method(IntPtr type, IntPtr selector);
     [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "objc_msgSend")] private static extern nuint Number(IntPtr target, IntPtr selector);
     private static IntPtr _pretended, _sendEvent;
 
@@ -166,14 +222,17 @@ internal static class Hand
     }
 
     /// <summary>Behind a locked screen no window is the active one, and only that one has a menu bar and the keys. So the window says that it is, to itself, to WebKit and to Avalonia.</summary>
+    /// <remarks>Again with every window that comes to the front.</remarks>
     public static unsafe void Pretend(Window window)
     {
+        if (_pretended == window.TryGetPlatformHandle()!.Handle) return;
+        var isFirst = _pretended == IntPtr.Zero;
         _pretended = window.TryGetPlatformHandle()!.Handle;
         var (own, application) = (object_getClass(_pretended), object_getClass(Application));
         delegate* unmanaged<IntPtr, IntPtr, byte> yes = &Yes;
         delegate* unmanaged<IntPtr, IntPtr, IntPtr> pretended = &Pretended;
         delegate* unmanaged<IntPtr, IntPtr, IntPtr, void> sendEvent = &SendEvent;
-        _sendEvent = Method(application, Selector("sendEvent:"));
+        if (isFirst) _sendEvent = Method(application, Selector("sendEvent:"));
         class_replaceMethod(application, Selector("sendEvent:"), (IntPtr)sendEvent, "v@:@");
         class_replaceMethod(own, Selector("isKeyWindow"), (IntPtr)yes, "c@:");
         class_replaceMethod(own, Selector("isMainWindow"), (IntPtr)yes, "c@:");

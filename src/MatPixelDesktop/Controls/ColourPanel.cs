@@ -124,9 +124,9 @@ internal sealed class ColourPanel : StackPanel
         return text;
     }
 
-    internal static TextBlock Words(bool isStrong = false)
+    internal static TextBlock Words(string words = "", bool isStrong = false)
     {
-        var text = Ui.Text("", isStrong ? null : "MatText.Muted", wraps: false).Use(TextBlock.FontSizeProperty, "Mat.FontSizeSm");
+        var text = Ui.Text(words, isStrong ? null : "MatText.Muted", wraps: false).Use(TextBlock.FontSizeProperty, "Mat.FontSizeSm");
         if (isStrong) text.FontWeight = FontWeight.Medium;
         return text;
     }

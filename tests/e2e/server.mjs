@@ -30,7 +30,6 @@ try {
   const shot = async (what) => { if (shots) await desk.screenshot({ path: path.join(shots, `server-${what}.png`) }); };
   const idle = () => desk.waitForFunction(() => matpixel.doc && !matpixel.busy && matpixel.engine.doc === matpixel.doc);
   const saved = () => desk.waitForFunction(() => !matpixel.busy && !matpixel.isUnsaved(matpixel.picture));
-  const gone = () => desk.locator('dialog[open]').waitFor({ state: 'detached' });
   await desk.goto(program.address);
   await desk.waitForSelector('#mp-editor[data-ready]', { timeout: 30000 });
   check((await desk.evaluate(() => matpixel.places.list.length)) === 0, 'no places before somebody connects');
@@ -52,12 +51,9 @@ try {
   await desk.evaluate((title) => matpixel.create({ name: title, width: 640, height: 400, background: { r: 255, g: 255, b: 255 } }), name);
   await idle();
   await fill('#145ac8');
+  program.say('put');
   await desk.keyboard.press('Control+s');
-  await desk.locator('.mp-dialog--save').waitFor();
-  await shot('save');
-  await desk.locator('.mp-dialog--save .mp-place').first().click();
-  await desk.locator('.mp-dialog--save .mat-btn--primary').click();
-  await gone();
+  check((await program.line('SAVE')) === 'matpixel ' + name, 'the window asks where it goes');
   await saved();
   const file = await desk.evaluate(() => ({ ...matpixel.picture.file }));
   check(file.kind === 'host' && file.name === `${name}.matpixel` && file.place?.kind === 'server', 'a new picture is saved at the server');
@@ -85,47 +81,42 @@ try {
   await page.keyboard.press('Control+s');
   await page.waitForFunction(() => !matpixel.busy && !matpixel.isUnsaved(matpixel.picture));
   await desk.keyboard.press('Control+s');
-  await desk.locator('dialog[open]').waitFor({ timeout: 15000 });
+  const { Buttons: buttons } = await program.question();
   check(true, 'what somebody else saved there is not simply replaced');
   await shot('changed');
   // The program may have looked just before: then what is there now is offered already.
-  if (await desk.locator('dialog[open] .mat-btn--danger').count()) await desk.getByRole('button', { name: 'Abbrechen' }).click();
+  const isDanger = (form) => form.Buttons.some((button) => button.Look === 'danger');
+  if (isDanger({ Buttons: buttons })) await program.answer('cancel');
   // What is there now is offered: at once when the program has looked while it was saved, else the next time it looks.
-  await desk.locator('dialog[open] .mat-btn--primary').click({ timeout: 60000 });
-  await gone();
+  await program.question((form) => !isDanger(form), 60);
+  await program.answer('ok');
+  await program.quiet();
   await desk.waitForFunction(() => !matpixel.busy && !matpixel.isUnsaved(matpixel.picture));
   const orange = async () => JSON.stringify(await desk.evaluate(() => [...matpixel.engine.pixel(5, 5)])) === '[230,120,0,255]';
   await idle();
   check(await orange(), 'the program takes what the browser saved');
 
   // ---- and it is opened from there ------------------------------------------------------------------------------------------------------------
+  program.say('take ' + name.toLowerCase());
   await desk.keyboard.press('Control+o');
-  await desk.locator('.mp-dialog--browse').waitFor();
-  await desk.locator('.mp-dialog--browse input[type=search]').fill(name.toLowerCase());
-  await desk.waitForFunction(() => document.querySelectorAll('.mp-file').length === 1 && document.querySelector('.mp-file img')?.naturalWidth > 0);
-  check(true, 'the program finds it, with its small picture');
-  await shot('open');
-  await desk.locator('.mp-file').click();
-  await gone();
+  const [found, bytes] = (await program.line('FOUND')).split(' ').map(Number);
+  check(found === 1 && bytes > 100, 'the program finds it, with its small picture');
+  await desk.evaluate(async () => { const { isAsking } = await import('/js/pixel/ui/dialog.js'); while (isAsking()) await new Promise((go) => setTimeout(go, 40)); });
   await idle();
+  await shot('open');
   check(await orange() && await desk.evaluate(() => !matpixel.isUnsaved(matpixel.picture)), 'and opens it');
 
   // ---- a link --------------------------------------------------------------------------------------------------------------------------------------
   await desk.evaluate(async () => { const { run } = await import('/js/pixel/ui/commands.js'); run(matpixel, 'share'); });
-  await desk.getByRole('button', { name: 'Link erstellen' }).click();
-  await desk.locator('#mp-link').waitFor();
-  await shot('link');
-  const link = await desk.locator('#mp-link').inputValue();
+  const link = await program.line('LINK');
   const visitor = await (await browser.newContext()).newPage();
   await visitor.goto(link);
   await visitor.waitForFunction(() => document.querySelector('.mp-view img')?.naturalWidth > 0);
   check(true, 'whoever has the link of the program sees the picture');
-  await desk.getByRole('button', { name: 'Link beenden' }).click();
-  await desk.locator('#mp-link').waitFor({ state: 'hidden' });
+  program.say('unlink');
+  await program.line('UNLINKED');
   check((await visitor.goto(link)).status() === 410, 'until it ends');
   await visitor.context().close();
-  await desk.keyboard.press('Escape');
-  await gone();
 
   // ---- the end: the server forgets this computer ---------------------------------------------------------------------------------------------------
   await page.goto(new URL('/Account/Devices', web).href);

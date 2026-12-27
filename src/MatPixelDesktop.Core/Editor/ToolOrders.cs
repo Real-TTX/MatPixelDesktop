@@ -46,6 +46,11 @@ public sealed class ToolOrders(Func<string, object, bool> tell, TimeProvider? cl
 
     public void ShowColour(string id) => Send("colour", n => new { id, n });
 
+    /// <summary>A value of a form.</summary>
+    public void Fill(string form, string key, object value, bool isMoving = false) => Follow("value", n => new { form, key, value, live = isMoving, n }, isMoving);
+
+    /// <summary>A button of a form; "close" and "drop" (the hand let go without a value) every form beside the picture knows.</summary>
+    public void PressIn(string form, string button) => Send("press", n => new { form, button, n });
 
     /// <summary>The page has said how things are.</summary>
     /// <returns>False when that is older than what somebody has done since.</returns>

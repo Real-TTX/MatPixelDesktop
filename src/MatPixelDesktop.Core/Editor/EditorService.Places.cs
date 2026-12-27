@@ -50,11 +50,11 @@ public sealed partial class EditorService
         app.MapGet("/host/places/{place}/items", async (string place, string? folder, string? q, int? offset, int? limit, HttpContext http) =>
         {
             var query = new PlaceQuery(folder ?? "", (q ?? "").Trim(), Math.Max(0, offset ?? 0), Math.Clamp(limit ?? 60, 1, MostItems));
-            var list = await _connections.AskAsync(place, there => there.ListAsync(query, http.RequestAborted));
+            var list = await _files.ListAsync(place, query, http.RequestAborted);
             return Answer(new
             {
                 way = list.Way,
-                items = _files.WithPreviews(place, list.Items).Select(item => item.IsFolder
+                items = list.Items.Select(item => item.IsFolder
                     ? (object)new { kind = "folder", key = item.Key, name = item.Name, count = item.Count }
                     : new { kind = "file", key = item.Key, name = item.Name, changed = item.Changed?.UtcDateTime, size = item.Size, picture = item.Picture }),
                 total = list.Total
@@ -62,7 +62,7 @@ public sealed partial class EditorService
         });
         app.MapGet("/host/places/{place}/pictures/{key}", async (string place, string key, string? v, HttpContext http) =>
         {
-            var picture = await _connections.AskAsync(place, there => there.PictureAsync(key, v ?? "", http.RequestAborted)) ?? (_files.PreviewThere(place, key) is { } own ? new PlacePicture(own) : null);
+            var picture = await _files.PictureAsync(place, key, v ?? "", http.RequestAborted);
             // What a server sends is shown as a picture or not at all.
             if (picture is null || Pictures.TypeOf(picture.Content) is not { } type) return Results.NotFound();
             http.Response.Headers.CacheControl = v is { Length: > 0 } && picture.IsLasting ? "private, max-age=31536000, immutable" : "no-store";

@@ -50,6 +50,28 @@ export async function start(data = mkdtempSync(path.join(tmpdir(), 'matpixel-e2e
       return false;
     },
     say: (text) => host.stdin.write(text + '\n'),
+    /** What came last with this word. */
+    last(word) {
+      const found = lines.findLast((text) => text.startsWith(word + ' '));
+      return found && JSON.parse(found.slice(word.length + 1));
+    },
+    /** The question on top, as soon as there is one like this and it can be answered. */
+    async question(isIt = () => true, seconds = 15) {
+      for (const end = Date.now() + seconds * 1000; Date.now() < end; await new Promise((go) => setTimeout(go, 40))) {
+        const form = this.last('DIALOGS')?.Dialogs.at(-1), answer = this.last('ANSWERS')?.Answers.at(-1);
+        if (form && answer?.Id === form.Id && !answer.Busy && isIt(form)) return { ...form, Values: answer.Values };
+      }
+      throw new Error('No such question, only: ' + JSON.stringify(this.last('DIALOGS')));
+    },
+    /** Presses a button of the question on top. */
+    async answer(button, isIt) {
+      const { Id } = await this.question(isIt);
+      host.stdin.write(`press ${Id} ${button}\n`);
+    },
+    async quiet(seconds = 10) {
+      for (const end = Date.now() + seconds * 1000; Date.now() < end; await new Promise((go) => setTimeout(go, 40))) if (this.last('DIALOGS')?.Dialogs.length === 0) return;
+      throw new Error('Still asked: ' + JSON.stringify(this.last('DIALOGS')));
+    },
     async end() { const ended = new Promise((go) => host.once('exit', go)); host.stdin.end(); await ended; },
     clear() { rmSync(data, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 }); }
   };

@@ -18,6 +18,8 @@ public sealed record AppSettings
     public IReadOnlyList<string> Folders { get; init; } = [];
     /// <summary>Where the last file came from or went to: the dialogs begin there.</summary>
     public string LastFolder { get; init; } = "";
+    /// <summary>The connection the dialogs of the editor showed last; empty for this computer.</summary>
+    public string LastPlace { get; init; } = "";
     /// <summary>Where the editor answers on this computer, chosen at the first start. What the browser keeps of the open pictures belongs to this address.</summary>
     public int Port { get; init; }
 }

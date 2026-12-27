@@ -19,6 +19,8 @@ internal sealed class SideColumn : Border
     private const double Least = 248, Most = 440;
     /// <summary>Lower than this the layers get the room of what is not needed.</summary>
     private const double Low = 520;
+    /// <summary>So high there is room for the colour and the values of a layer.</summary>
+    private const double High = 980;
     private static readonly ToolOption OpacityOption = new("slider", "", "opacity", 0, 1, 0.01, "%", 100);
 
     private readonly ToolOrders _orders;
@@ -32,7 +34,7 @@ internal sealed class SideColumn : Border
     private readonly TextBlock _opacityText = ColourPanel.Words(), _opacityValue = ColourPanel.Words(isStrong: true);
     private readonly StackPanel _layerButtons = Buttons(), _historyButtons = Buttons();
     private readonly List<(string Id, Button Button)> _commands = [];
-    private readonly Border _edge;
+    private readonly Border _edge, _colourLine, _valuesLine;
     private SideSet? _side;
     private LayerState? _layers;
     private HeadState? _head;
@@ -81,9 +83,13 @@ internal sealed class SideColumn : Border
             if (e.Source == tabs) KeysChanged?.Invoke();
         };
 
-        var line = new Border { Height = 1 }.Use(BackgroundProperty, "Mat.Border");
-        Grid.SetRow(line, 1);
-        Grid.SetRow(tabs, 2);
+        Values = new ValuesPanel(orders);
+        Values.KeysChanged += () => KeysChanged?.Invoke();
+        (_colourLine, _valuesLine) = (Line(), Line());
+        Grid.SetRow(_colourLine, 1);
+        Grid.SetRow(Values, 2);
+        Grid.SetRow(_valuesLine, 3);
+        Grid.SetRow(tabs, 4);
         _edge = new Border { Width = 6, HorizontalAlignment = HorizontalAlignment.Left, Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.SizeWestEast) };
         _edge.PointerPressed += Pull;
         _edge.PointerMoved += (_, e) =>
@@ -92,8 +98,12 @@ internal sealed class SideColumn : Border
         };
         _edge.PointerReleased += (_, _) => LetGo();
         _edge.PointerCaptureLost += (_, _) => LetGo();
-        Child = new Panel { Children = { new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*"), Children = { _colour, line, tabs } }, _edge } };
+        Child = new Panel { Children = { new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,*"), Children = { _colour, _colourLine, Values, _valuesLine, tabs } }, _edge } };
+        ArrangeRoom();
     }
+
+    /// <summary>The values of what is chosen; they take the place of the colour where there is no room for both.</summary>
+    public ValuesPanel Values { get; }
 
     /// <summary>Somebody has made it wider or narrower.</summary>
     public event Action<double>? WidthChosen;
@@ -101,10 +111,10 @@ internal sealed class SideColumn : Border
     /// <summary>Somebody has begun to type or is done, or a list or menu has closed.</summary>
     public event Action? KeysChanged;
 
-    public bool IsTyping => _colour.Hex.IsKeyboardFocusWithin;
+    public bool IsTyping => _colour.Hex.IsKeyboardFocusWithin || Values.Form?.IsTyping == true;
 
     /// <summary>The keys belong to a field, a list or a menu of the column.</summary>
-    public bool HasKeys => IsTyping || _isMenuOpen || _blend.IsDropDownOpen;
+    public bool HasKeys => IsTyping || _isMenuOpen || _blend.IsDropDownOpen || Values.Form?.HasKeys == true;
 
     public LayerList Layers => _list;
 
@@ -153,6 +163,14 @@ internal sealed class SideColumn : Border
         OpenMenu();
     }
 
+    public void Show(EditorForm? card)
+    {
+        Values.Show(card);
+        ArrangeRoom();
+    }
+
+    public void Show(FormState? values) => Values.Show(values);
+    public void Show(FormCounts? counts) => Values.Show(counts);
     public void Show(HistoryState history) => _steps.Show(history);
     public void Show(Palette palette) => _colour.Show(palette);
     public void Show(IReadOnlyList<ToolColour> colours) => _colour.Show(colours);
@@ -237,8 +255,20 @@ internal sealed class SideColumn : Border
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
         base.OnSizeChanged(e);
-        _colour.IsLow = e.NewSize.Height < Low;
+        ArrangeRoom();
     }
+
+    /// <summary>A list of layers one can work with stays in every case.</summary>
+    private void ArrangeRoom()
+    {
+        var height = Bounds.Height;
+        _colour.IsLow = height < Low;
+        _valuesLine.IsVisible = Values.IsVisible;
+        _colour.IsVisible = _colourLine.IsVisible = !Values.IsVisible || height >= High;
+        Values.MaxHeight = Math.Max(200, height - (_colour.IsVisible ? 480 : 210));
+    }
+
+    private static Border Line() => new Border { Height = 1 }.Use(BackgroundProperty, "Mat.Border");
 
     private static Grid Rows(Control top, Control middle, StackPanel buttons)
     {

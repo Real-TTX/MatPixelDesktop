@@ -43,11 +43,11 @@ try {
 
   // ---- in the program: a stroke, a text with a shadow, an adjustment ------------------------------------------------------------------
   await desk.keyboard.press('Alt+n');
-  const sides = desk.locator('dialog[open] input[type=number]');
-  await sides.nth(0).fill('900');
-  await sides.nth(1).fill('600');
-  await desk.keyboard.press('Enter');
-  await desk.locator('dialog[open]').waitFor({ state: 'detached' });
+  const { Id } = await program.question();
+  program.say(`value ${Id} width 900`);
+  program.say(`value ${Id} height 600`);
+  await program.answer('ok');
+  await program.quiet();
   await idle(desk);
   await desk.waitForFunction(() => matpixel.engine.view.z === 1);
   await desk.evaluate(() => { matpixel.setColour('fore', { r: 255, g: 84, b: 112 }); matpixel.setTool('brush'); matpixel.setSetting('size', 90); });
@@ -101,8 +101,7 @@ try {
   // ---- and back: the file lies where it was, the program sees that ---------------------------------------------------------------------
   writeFileSync(own, readFileSync(await download.path()));
   await desk.bringToFront();
-  await desk.locator('dialog[open]').waitFor({ timeout: 15000 });
-  await desk.locator('dialog[open] .mat-btn--primary').click();
+  await program.answer('ok');
   await desk.waitForFunction((count) => matpixel.doc.layers.length === count, await page.evaluate(() => matpixel.doc.layers.length));
   await idle(desk);
   const back = await seen(desk);

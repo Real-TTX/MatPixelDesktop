@@ -43,9 +43,14 @@ try {
   check((await page.locator('.mp-head').count()) === 0, 'and the page has no header of its own');
   await head((now) => now.Off.includes('save') && now.Pictures.length === 0, 'there is nothing to save yet');
   program.say('run new');
-  await page.waitForSelector('dialog[open]');
-  await head((now) => now.Typing === 'dialog', 'an entry of the program opens a question in the page');
-  await page.keyboard.press('Enter');
+  const asked = await program.question();
+  check(asked.Kind === 'dialog' && asked.Fields.every((field) => field.IsWhole) && asked.Buttons[0].Look === 'main', 'an entry of the program asks something, which the window draws');
+  await head((now) => now.Typing === 'dialog', 'and nothing else happens meanwhile');
+  check((await page.locator('dialog').count()) === 0, 'the page has no dialog of its own');
+  program.say(`value ${asked.Id} width 800`);
+  check(await program.has(() => program.last('ANSWERS').Answers.at(-1)?.Values.width === 800), 'a value of it');
+  await program.answer('ok');
+  await program.quiet();
   await head((now) => now.Pictures.length === 1 && now.Active === now.Pictures[0].Id && !now.Off.includes('save'), 'a new picture');
   check((await program.line('SMALL')).startsWith(heads().at(-1).Active), 'and a small one of it');
   program.say('run addLayer');
@@ -58,7 +63,7 @@ try {
   check(tools.length === 12 && tools.every((one) => one.Options.every((option) => option.IsWhole)), 'the tools come with their options');
   check((await page.locator('.mp-bar--tools, .mp-bar--options, .mp-bar--zoom').count()) === 0, 'and the page has no bars of its own');
   program.say('tool eraser');
-  await tool((now) => now.Id === 'eraser' && now.N === 1, 'a tool of the window');
+  await tool((now) => now.Id === 'eraser' && now.N > 2, 'a tool of the window');
   program.say('set eraser size 321');
   await tool((now) => now.Values.size === 321, 'and a value');
   check((await page.evaluate(() => [matpixel.tool, matpixel.tools.eraser.size].join())) === 'eraser,321', 'both are in the page');
@@ -86,8 +91,18 @@ try {
   program.say('step 0');
   await layers((now) => now.Rows.length === 1, 'back to the first step');
   check(last('HISTORY').Index === 0 && last('HISTORY').Steps.length === 4, 'which the history shows');
+  // ---- the values beside the picture -------------------------------------------------------------------------------------------------
+  program.say('run adjustLevels');
+  const values = (isSo, what) => program.has(() => { const [card, now] = [last('CARD'), last('VALUES')]; return card && now?.Id === card.Id && isSo(now.Values, card); }).then((is) => check(is, what));
+  await values((now, card) => card.Kind === 'adjust' && now.gamma === 1 && card.Fields.every((field) => field.IsWhole), 'the values of an adjustment');
+  check(await program.has(() => last('COUNTS')?.Id === last('CARD').Id && last('COUNTS').Heights.all.length === 256), 'and how bright the picture is');
+  program.say(`value ${last('CARD').Id} gamma 1.5`);
+  await values((now) => now.gamma === 1.5, 'one of them changes');
+  check((await page.locator('.mp-card').count()) === 0, 'and the page has no card of its own');
+  program.say(`press ${last('CARD').Id} close`);
+  check(await program.has(() => last('CARD') === null), 'closed');
   program.say('shut ' + heads().at(-1).Active);
-  await page.locator('dialog[open] .mat-btn--danger').click();
+  await program.answer('other', (form) => form.Buttons.length === 3);
   await head((now) => now.Pictures.length === 0, 'closed');
 
   // ---- the way of a picture through the editor --------------------------------------------------------------------------------------
@@ -106,13 +121,13 @@ try {
 
   // Somebody else on the NAS.
   writeFileSync(own, Buffer.concat([readFileSync(own), Buffer.from('x')]));
-  await page.waitForSelector('dialog[open]', { timeout: 15000 });
+  await program.question();
   check(true, 'a change by somebody else is a question');
   await shot('3-changed');
   // The question stays: nobody has to answer it before the program can end.
-  const asked = Date.now();
+  const began = Date.now();
   program.say('close');
-  check((await program.line('CLOSED')) === 'True', `the editor finishes before the program ends, also with a question open (${Date.now() - asked} ms)`);
+  check((await program.line('CLOSED')) === 'True', `the editor finishes before the program ends, also with a question open (${Date.now() - began} ms)`);
   const size = statSync(own).size;
   // The page goes with its program; left open it would knock at the next one with the old key.
   await page.goto('about:blank');
@@ -120,11 +135,11 @@ try {
   program = await start(program.data);
   await enter();
   await state((now) => now.Pictures === 1, 'after a restart the picture is there again');
-  await page.waitForSelector('dialog[open]', { timeout: 15000 });
+  await program.question();
   check(statSync(own).size === size, 'with its file, which nobody has written over');
   await shot('4-again');
-  await page.keyboard.press('Escape');
-  await page.locator('dialog[open]').waitFor({ state: 'detached' });
+  await program.answer('cancel');
+  await program.quiet();
   isGood();
 
   // ---- a photo of MatPhoto on this computer: docs/EDIT.md of MatPixel, "On one computer" ----------------------------------------------------
