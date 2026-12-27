@@ -361,6 +361,7 @@ async Task FormsAsync()
 // To WebKit a pen is a mouse: how hard it presses comes from the program.
 async Task PenAsync()
 {
+    await AskAsync("matpixel.activate(matpixel.doc.layers.at(-1).id)");
     window!.Core.Editor.Run("addLayer");
     await Until(async () => await Layers() == 4, "a layer for the pen");
     await AskAsync("matpixel.setSetting('size', 60), matpixel.setSetting('hardness', 1), matpixel.setColour('fore', { r: 0, g: 0, b: 0 })");

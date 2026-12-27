@@ -152,7 +152,7 @@ internal static class Hand
             var (raw, _) = Make(5, from, 0);
             // kCGEventTabletProximity, then kCGTabletProximityEventPointerType and …EnterProximity
             CGEventSetType(raw, 24);
-            CGEventSetIntegerValueField(raw, 36, isWiping ? 3 : 1);
+            CGEventSetIntegerValueField(raw, 37, isWiping ? 3 : 1);
             CGEventSetIntegerValueField(raw, 38, isNear ? 1 : 0);
             Send(view, Selector("tabletProximity:"), Send(Class("NSEvent"), Selector("eventWithCGEvent:"), raw));
         }
@@ -227,7 +227,10 @@ internal static class Hand
     {
         if (_pretended == window.TryGetPlatformHandle()!.Handle) return;
         var isFirst = _pretended == IntPtr.Zero;
-        _pretended = window.TryGetPlatformHandle()!.Handle;
+        // Kept for good: a key goes up after the one that went down has closed the window.
+        var before = _pretended;
+        _pretended = Send(window.TryGetPlatformHandle()!.Handle, Selector("retain"));
+        if (!isFirst) window.Closed += (_, _) => _pretended = before;
         var (own, application) = (object_getClass(_pretended), object_getClass(Application));
         delegate* unmanaged<IntPtr, IntPtr, byte> yes = &Yes;
         delegate* unmanaged<IntPtr, IntPtr, IntPtr> pretended = &Pretended;

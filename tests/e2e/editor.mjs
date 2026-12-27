@@ -151,13 +151,15 @@ try {
   await state((now) => now.Name === 'IMG_2041', 'the order of MatPhoto opens its photo');
   await head((now) => now.Main.Id === 'give' && now.Main.Text === 'In MatPhoto speichern', 'the first button gives it back');
   await shot('5-order');
-  const result = () => existsSync(inOrder('result.json')) && readFileSync(inOrder('result.json'), 'utf8');
+  // the program puts a new one in its place: for a moment there may be none
+  const result = () => { try { return readFileSync(inOrder('result.json'), 'utf8'); } catch { return null; } };
   const given = async () => {
     const before = result();
+    let told;
     program.say('run give');
-    await program.has(() => result() && result() !== before);
+    await program.has(() => (told = result()) && told !== before);
     await page.waitForFunction(() => !matpixel.busy && !matpixel.isUnsaved(matpixel.picture));
-    const { file, at } = JSON.parse(result());
+    const { file, at } = JSON.parse(told);
     return { file, at: Date.parse(at), bytes: readFileSync(inOrder(file)) };
   };
   const first = await given();
