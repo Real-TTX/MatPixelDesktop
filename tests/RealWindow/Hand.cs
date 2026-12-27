@@ -129,6 +129,19 @@ internal static class Hand
     [DllImport(Graphics)] private static extern void CGEventSetType(IntPtr e, uint type);
     [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "objc_msgSend")] private static extern IntPtr Hit(IntPtr view, IntPtr selector, double x, double y);
 
+    [StructLayout(LayoutKind.Sequential)] private readonly record struct Frame(double X, double Y, double Width, double Height);
+    [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "objc_msgSend")] private static extern Frame FrameOf(IntPtr view, IntPtr selector);
+    [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "objc_msgSend")] private static extern Frame FrameOf(IntPtr view, IntPtr selector, Frame part, IntPtr to);
+
+    /// <summary>The middle of the first traffic light of a Mac, from the top of the window.</summary>
+    public static double TrafficLight(Window window)
+    {
+        var handle = window.TryGetPlatformHandle()!.Handle;
+        var button = Send(handle, Selector("standardWindowButton:"), IntPtr.Zero);
+        var at = FrameOf(button, Selector("convertRect:toView:"), FrameOf(button, Selector("bounds")), IntPtr.Zero);
+        return FrameOf(handle, Selector("frame")).Height - at.Y - at.Height / 2;
+    }
+
     /// <summary>A line of a pen on a Mac, pressed harder and harder: straight to the view, as the system does it when the window is the active one.</summary>
     /// <param name="isWiping">With its other end.</param>
     public static async Task PenAsync(Visual target, Point from, Point to, bool isWiping = false)

@@ -42,7 +42,7 @@ src/MatPixelDesktop.Core
   Models/, Infrastructure/, Platform/ (file associations, shortcuts)
 src/MatPixelDesktop
   Program, App (single instance, setup, tray, end), MainWindow (start page and settings, or the editor), EditorView (the browser and its crashes), EditorHost (IEditorHost)
-  Browser/         WebView2Browser, WebKitBrowser (Objective-C calls without a binding), Mac (menu "Edit", Dock)
+  Browser/         WebView2Browser, WebKitBrowser (Objective-C calls without a binding), Mac (menu "Edit", Dock, the traffic lights)
   Pages/           StartPage, ConnectionsPage (servers, MatCloud, MatPhoto, NAS and folders), ConnectPage (address, code), SettingsPage
   Controls/        FormView (a form of the editor: the values beside the picture and every dialog; one function per kind of field), CurveField, Histogram, ColourButton, ValuesPanel, Shelf (what lies in a place), PlaceColumn,
                    EditorHead (the title bar while somebody edits: menus, open pictures, saving, export), EditorTools (joins ToolColumn at the left and OptionBar, the row with the options, undo and the zoom, and SideColumn at the right: ColourPanel, LayerList, HistoryList), ValueSlider, NumberField, MenuBar (the same menus in the menu bar of a Mac), HeadTile, EditorKeys, Sprites (the icons of MatPixel), Tile, FreshMenu (a menu made each time it opens)

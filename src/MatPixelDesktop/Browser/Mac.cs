@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using System.Runtime.InteropServices;
 using static MatPixelDesktop.Browser.ObjectiveC;
 
 namespace MatPixelDesktop.Browser;
@@ -39,6 +40,45 @@ internal static class Mac
 
     /// <summary>"copy:" and the like for whatever has the keys: a field of the page.</summary>
     public static void SendToField(string action) => SendBool(Send(Class("NSApplication"), Selector("sharedApplication")), Selector("sendAction:to:from:"), Selector(action), IntPtr.Zero, IntPtr.Zero);
+
+    private static Action? _titleBarMoved;
+    private static bool _isMoving;
+
+    /// <summary>AppKit lays its title bar out again whenever it likes, not only when the window changes, and puts the traffic lights back into the corner.</summary>
+    /// <param name="moved">Puts them into the middle of the bar; nothing happens when they are there.</param>
+    public static unsafe void WatchTitleBar(Window window, Action moved)
+    {
+        if (window.TryGetPlatformHandle()?.Handle is not { } handle || handle == IntPtr.Zero) return;
+        var close = Send(handle, Selector("standardWindowButton:"), IntPtr.Zero);
+        if (close == IntPtr.Zero) return;
+        if (_titleBarMoved is null)
+        {
+            var type = NewClass(Class("NSObject"), "MatPixelTitleBar", 0);
+            delegate* unmanaged<IntPtr, IntPtr, IntPtr, void> onMoved = &OnTitleBarMoved;
+            AddMethod(type, Selector("moved:"), (IntPtr)onMoved, "v@:@");
+            Register(type);
+        }
+        _titleBarMoved = moved;
+        var observer = Send(Send(Class("MatPixelTitleBar"), Selector("alloc")), Selector("init"));
+        var center = Send(Class("NSNotificationCenter"), Selector("defaultCenter"));
+        // The button itself, and what is around it.
+        foreach (var view in new[] { close, Send(Send(close, Selector("superview")), Selector("superview")) })
+        {
+            if (view == IntPtr.Zero) continue;
+            SendVoid(view, Selector("setPostsFrameChangedNotifications:"), true);
+            SendVoid(center, Selector("addObserver:selector:name:object:"), observer, Selector("moved:"), Text("NSViewFrameDidChangeNotification"), view);
+        }
+    }
+
+    [UnmanagedCallersOnly]
+    private static void OnTitleBarMoved(IntPtr self, IntPtr command, IntPtr notification)
+    {
+        // At once, so nobody sees them in the corner; what this moves itself comes in here again.
+        if (_isMoving) return;
+        _isMoving = true;
+        _titleBarMoved?.Invoke();
+        _isMoving = false;
+    }
 
     /// <summary>In the Dock, or only in the menu bar.</summary>
     public static void ShowInDock(bool isShown)

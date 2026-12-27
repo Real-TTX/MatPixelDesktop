@@ -105,6 +105,7 @@ The window appears at once; the page needs 1.7 to 4.7 seconds, until then its pl
 ## Learned in step 6
 
 - **WebKit takes a pen for a mouse**, but the view gets the real event first: a class made from `WKWebView` reads the pressure and which end it is, and tells the page before WebKit does. The end of a touch is told after it, or the line would end thin.
+- **The traffic lights of a Mac go back into the corner whenever AppKit likes**, not only for a new title: `Mac.WatchTitleBar` hears of it and puts them back in the same moment.
 - **Tilt is not used:** no brush of MatPixel knows it.
 
 ## Not known yet

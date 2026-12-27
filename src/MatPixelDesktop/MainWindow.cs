@@ -58,6 +58,7 @@ internal sealed class MainWindow : MatWindow
         RestorePlacement(saved.Window is { } place ? new MatWindowPlacement(place.X, place.Y, place.Width, place.Height, Enum.TryParse<MatWindowMode>(place.Mode, out var mode) ? mode : MatWindowMode.Normal) : new MatWindowPlacement(null, null, 1360, 860), new Size(1360, 860));
         PlacementChanged += (_, now) => core.Settings.Update(settings => settings with { Window = new WindowPlace(now.X, now.Y, now.Width, now.Height, now.Mode.ToString()) });
         UseOwnTitleBar();
+        if (OperatingSystem.IsMacOS()) Opened += WatchTitleBar;
 
         _items = new()
         {
@@ -207,11 +208,15 @@ internal sealed class MainWindow : MatWindow
         else _nav.ApplyWindowWidth(ClientSize.Width);
     }
 
+    private void WatchTitleBar(object? sender, EventArgs e)
+    {
+        Opened -= WatchTitleBar;
+        Mac.WatchTitleBar(this, () => UseOwnTitleBar());
+    }
+
     private void ShowTitle()
     {
         Title = IsEditing && _state.Name.Length > 0 ? $"{_state.Name} – {App.ProductName}" : App.ProductName;
-        // AppKit lays its title bar out again for a new title or height and puts the traffic lights back.
-        if (OperatingSystem.IsMacOS()) DispatcherTimer.RunOnce(() => UseOwnTitleBar(), TimeSpan.FromMilliseconds(100));
     }
 
     public void ShowInfo() => new MatInfoWindow(new MatInfo("MatPixel Desktop", App.Version, App.Channel, MatState.Custom(T("Auf diesem Computer", "On this computer"), "--mat-success", MatStateMark.None),

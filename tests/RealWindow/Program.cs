@@ -6,6 +6,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using MatDesktop;
 using MatPixelDesktop;
 using MatPixelDesktop.Browser;
 using MatPixelDesktop.Controls;
@@ -466,7 +467,11 @@ async Task CrashAsync()
 #endif
 }
 
-void Picture(string name) => Shot.Take(window!, Path.Combine(folder, name + ".png"));
+void Picture(string name)
+{
+    if (OperatingSystem.IsMacOS() && Hand.TrafficLight(window!) is var at && Math.Abs(at - MatTitleBar.DefaultHeight / 2) > 1) throw new InvalidOperationException($"the traffic lights are not in the middle of the bar ({at}) at {name}");
+    Shot.Take(window!, Path.Combine(folder, name + ".png"));
+}
 void Screen(string name) => Shot.TakeScreen(window!, Path.Combine(folder, name + ".png"));
 
 internal static class Report
