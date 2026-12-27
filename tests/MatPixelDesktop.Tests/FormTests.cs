@@ -196,7 +196,7 @@ public sealed class FormTests
         Assert.True(curve.IsFocused && side.HasKeys);
         window.KeyPress(Key.Right, RawInputModifiers.Shift, PhysicalKey.ArrowRight, null);
         Assert.Equal("False all [[0,0],[100,170],[255,255]]", await SentAsync(4));
-        window.KeyPress(Key.Z, RawInputModifiers.Control, PhysicalKey.Z, "z");
+        window.KeyPress(Key.Z, OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control, PhysicalKey.Z, "z");
         await Until(() => page.Events.Any(item => item.Name == "run"));
         Assert.Equal("undo", page.Events.Last(item => item.Name == "run").Data.GetProperty("id").GetString());
 

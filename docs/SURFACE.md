@@ -1,13 +1,13 @@
 # A native surface around the canvas
 
-Plan of 26 December 2026. Steps 1 to 3 are built, the others wait for the word of the owner.
+Plan of 26 December 2026. All six steps are built (27 December 2026).
 
 The program draws the header, the menus, the tools, the options, the right column and the dialogs itself. The canvas stays the page in the browser of the system: an experiment (branch `probe/native-canvas`, `probe/README.md`)
 showed the same pixels and hardly any gain from a native one. The editor in a browser keeps its own surface.
 
 ## Who draws what
 
-What belongs to the picture and moves with it stays in the page: the circle of the brush, selections, frames and handles, writing text, the short bar at a selection, the zones to drop files on. Everything around it is native.
+What belongs to the picture and moves with it stays in the page: the circle of the brush, selections, frames and handles, writing text, the short bar at a selection, the zones to drop files on, and the short messages that go by themselves. Everything around it is native.
 
 | Part (`native` in the configuration) | Program | Today in the editor |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ What belongs to the picture and moves with it stays in the page: the circle of t
 | `tools` | Tools, options of the tool, undo and redo, zoom | `ui/bars.js`, `ui/options.js` |
 | `side` | Colour, layers, history, menu of a layer | `ui/colour.js`, `ui/layers.js` |
 | `values` | Adjustments with histogram and curves, effects, filters: docked in the right column | `ui/card.js` |
-| `dialogs` | New, sizes, feather, export, rename, questions, keys, open and save with places, share a link, messages | `ui/dialogs.js`, `ui/browse.js`, `ui/share.js` |
+| `dialogs` | New, sizes, feather, export, rename, questions, keys, open and save with places, share a link | `ui/dialogs.js`, `ui/browse.js`, `ui/share.js` |
 
 The title bar of every Mat program (68 px, logo and name, `docs/DESKTOP.md` of MatDesign) with the way back, the menus and the pictures in it, and one row of 48 px like in MatCan: 116 px instead of 138. The first two steps had a flat bar of 48 px; the owner wants the one of the other programs (26.12.2026). No ribbon (it costs the height of the picture), no command palette. Floating bars exist in the browser only: nothing of Avalonia lies above a native view.
 
@@ -93,6 +93,20 @@ The window appears at once; the page needs 1.7 to 4.7 seconds, until then its pl
 - **A menu or list that closes gives the keys to the field that had them last.** Such a field gives them away again (`ChoiceBox.IsListOpen`).
 - **Nothing lies above the browser:** below 1100 px the column is closed; a button in the row of the options or a click on a colour opens it beside the picture.
 
+## Learned in steps 4 and 5
+
+- **A card and a dialog are the same thing:** a form with fields and buttons (`docs/HOST.md` of MatPixel, "A form"). `FormView` draws both; a new adjustment, filter or question of the editor needs no change here, a new kind of field one function.
+- **The values take the place of the colour**, because the layers must stay in reach; where the column is 980 px high both are there. In a narrow window the column opens for them by itself.
+- **A question stays until the page takes it back.** The window only sends what was pressed; `ok` may end in a problem, which then stands in the same window. Only the cross and Escape close it at once.
+- **What was only on its way goes out for good before a button** (`FormView.Flush`), or the button would take an older value.
+- **The dialogs with places belong to the program alone:** the page asks for files, a place or a link and waits. Without a connection the dialog of the system is all it takes.
+- **The curve may have the keys and the commands still run:** arrows move its point, Ctrl+Z is still the one of the editor (`EditorTools.IsOnCurve`).
+
+## Learned in step 6
+
+- **WebKit takes a pen for a mouse**, but the view gets the real event first: a class made from `WKWebView` reads the pressure and which end it is, and tells the page before WebKit does. The end of a touch is told after it, or the line would end thin.
+- **Tilt is not used:** no brush of MatPixel knows it.
+
 ## Not known yet
 
-- A real pen on both systems (step 6).
+- A real pen on both systems: the checks use events made by hand.

@@ -31,7 +31,7 @@ Magick.NET (Windows only, for HEIC and TIFF; macOS uses ImageIO). UI languages G
 ```
 src/MatPixelDesktop.Core
   Business/        MatPixelApp (everything one running MatPixel shares, the port), Installation, InstallerOptions + installer.json, Autostart, Updates, LauncherLink
-  Editor/          EditorService (the local service: who may ask, the requests, the events; `.Head`: what the window draws itself), ToolOrders (what somebody does with the tools, with numbers), EditorPage (the page without Razor), IEditorHost (what the service asks of the window)
+  Editor/          EditorService (the local service: who may ask, the requests, the events; `.Head`: what the window draws itself), ToolOrders (what somebody does with the tools and forms, with numbers), EditorPage (the page without Razor), IEditorHost (what the service asks of the window)
   Storage/         FileStore (ids, stamps, writing; FileStore.Places: the same for the files of a connection), FileWatch, PhotoOrder (order.mpedit), WebContent (the files of MatPixel: packed or MATPIXEL_WEB),
                    PictureFolder, Previews, HostProblem (the error codes)
   Places/          Connections (the list, their state, connect, check, disconnect), PlaceAddress, IPlace with ServerPlace, PhotoPlace and CloudPlace, PlaceHttp (their requests),
@@ -44,8 +44,10 @@ src/MatPixelDesktop
   Program, App (single instance, setup, tray, end), MainWindow (start page and settings, or the editor), EditorView (the browser and its crashes), EditorHost (IEditorHost)
   Browser/         WebView2Browser, WebKitBrowser (Objective-C calls without a binding), Mac (menu "Edit", Dock)
   Pages/           StartPage, ConnectionsPage (servers, MatCloud, MatPhoto, NAS and folders), ConnectPage (address, code), SettingsPage
-  Controls/        EditorHead (the title bar while somebody edits: menus, open pictures, saving, export), EditorTools (joins ToolColumn at the left and OptionBar, the row with the options, undo and the zoom, and SideColumn at the right: ColourPanel, LayerList, HistoryList), ValueSlider, NumberField, MenuBar (the same menus in the menu bar of a Mac), HeadTile, EditorKeys, Sprites (the icons of MatPixel), Tile, FreshMenu (a menu made each time it opens)
-  Dialogs/, Setup/, Platform/ (clipboards)
+  Controls/        FormView (a form of the editor: the values beside the picture and every dialog; one function per kind of field), CurveField, Histogram, ColourButton, ValuesPanel, Shelf (what lies in a place), PlaceColumn,
+                   EditorHead (the title bar while somebody edits: menus, open pictures, saving, export), EditorTools (joins ToolColumn at the left and OptionBar, the row with the options, undo and the zoom, and SideColumn at the right: ColourPanel, LayerList, HistoryList), ValueSlider, NumberField, MenuBar (the same menus in the menu bar of a Mac), HeadTile, EditorKeys, Sprites (the icons of MatPixel), Tile, FreshMenu (a menu made each time it opens)
+  Dialogs/         DialogWindow, Dialog (one question), FormDialog + FormDialogs (what the editor asks), BrowseDialog, SaveDialog, LinkDialog (with places)
+  Setup/, Platform/ (clipboards)
 tests/             MatPixelDesktop.Tests, EditorHost + e2e, RealWindow
 ```
 
@@ -63,10 +65,13 @@ tests/             MatPixelDesktop.Tests, EditorHost + e2e, RealWindow
 - **Sync** (`CloudSync`, collections `editor` and `connections`): the last writer wins. What arrives is no change of this computer and never goes out again; the same content is no change at all. Connections go
   without account and token, on another computer they wait for "Neu verbinden".
 - **A NAS may be slow or away:** no access to a file on the thread of the window; every error has a code of `HostProblem` and a sentence.
-- **The surface becomes native, step by step** (`docs/SURFACE.md`: no step begins without the word of the owner). Steps 1 (the head), 2 (the tools) and 3 (colour, layers, history) are there: the page says what they show (`HeadMenus`, `HeadState`, `ToolSet`, `ToolState`, `SideSet`, `LayerState`, `HistoryState`, `Palette`),
-  the window draws it and knows only the commands that have a button of their own. A new command, tool or option of MatPixel needs no change here; a new kind of option needs a function in `OptionBar`.
-- **What somebody does with the tools goes through `ToolOrders`:** every order has a number, a state older than the last one never moves a control back, and a slider that moves has one value on its way at a time. Layers and history wait in `EditorTools` until every order is answered.
-- **The keys belong to the page while somebody edits.** After every click on a part of the window and after every menu `GiveKeysBack` returns them, except while somebody writes in a field or has a list open there (`EditorTools.HasKeys`); no command runs then. On Windows Alt with a letter and F10 come from the browser (`OpensMenu`);
+- **Everything around the picture is native** (`docs/SURFACE.md`): the page says what it shows (`HeadMenus`, `HeadState`, `ToolSet`, `ToolState`, `SideSet`, `LayerState`, `HistoryState`, `Palette`, `EditorForm`, `FormState`),
+  the window draws it and knows only the commands that have a button of their own. A new command, tool, option, adjustment or question of MatPixel needs no change here; a new kind of option needs a function in `OptionBar`, a new kind of field one in `FormView`.
+  Only the short messages stay in the page.
+- **A question of the editor closes when the page says so** (`FormDialogs.Settle`), only its cross at once. A button takes what is typed: `FormView.Flush` first.
+- **A pen on a Mac:** `WebKitBrowser.ViewType` tells the page the pressure before WebKit tells it of the movement (HOST.md, "A pen on a Mac").
+- **What somebody does with the tools goes through `ToolOrders`:** every order has a number, a state older than the last one never moves a control back, and a slider that moves has one value on its way at a time. Layers, history and the values of a form wait in `EditorTools` until every order is answered.
+- **The keys belong to the page while somebody edits.** After every click on a part of the window and after every menu `GiveKeysBack` returns them, except while somebody writes in a field or has a list open there (`EditorTools.HasKeys`); no command runs then, but with a point of a curve they do. On Windows Alt with a letter and F10 come from the browser (`OpensMenu`);
   on a Mac the page sees a key with ⌘ first and the menu bar only what the page leaves alone, so a plain key never gets a gesture there. The view between browser and window (`WebKitBrowser.FrameType`) is what lets it leave something: without it the view of Avalonia swallows every such key.
 - **The page is made from `Editor.cshtml` and `_LayoutEditor.cshtml`** by `EditorPage`. It knows the Razor expressions that are there today and throws at a new one: then teach it, in the same commit as the submodule.
 - **Nothing lies above the browser:** it is a native view. Menus and tooltips are windows of their own and may (`OverlayPopups` stays off); questions are windows (`Dialog`), messages go to the start page.

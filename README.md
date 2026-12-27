@@ -35,7 +35,7 @@ MatPixel für Windows und macOS: ein Bildeditor mit Ebenen, derselbe wie [MatPix
 | `src/MatPixelDesktop.Core` | der lokale Dienst für den Editor (`Editor`), Dateien (`Storage`), Verbindungen (`Places`; `MatCloud/` ist eine Kopie des Vertrags), Formate (`Imaging`), Installation und Updates (`Business`); keine Oberfläche |
 | `src/MatPixelDesktop` | Fenster (Avalonia; `MatDesktop/` ist eine Kopie und wird hier nicht geändert) und der Browser darin: WebView2 oder WKWebView |
 
-Ein kleiner Dienst auf `127.0.0.1` liefert dem Browser im Fenster dieselben Dateien wie der Server von MatPixel und beantwortet, was der Editor von der App braucht; der Vertrag dafür ist `docs/HOST.md` in MatPixel. Nur dieses Fenster erreicht ihn: Ein Schlüssel je Start öffnet ihn, fremde Seiten, andere Namen für diesen Computer und andere Herkünfte weist er ab.
+Alles um das Bild herum (Menüs, Werkzeuge, Farbe, Ebenen, Anpassungen, Dialoge) zeichnet das Programm selbst, nur die Zeichenfläche ist die Seite. Ein kleiner Dienst auf `127.0.0.1` liefert dem Browser im Fenster dieselben Dateien wie der Server von MatPixel und beantwortet, was der Editor von der App braucht; der Vertrag dafür ist `docs/HOST.md` in MatPixel. Nur dieses Fenster erreicht ihn: Ein Schlüssel je Start öffnet ihn, fremde Seiten, andere Namen für diesen Computer und andere Herkünfte weist er ab.
 
 Der Dienst hat immer denselben Port, **47101**, denn der Browser merkt sich die offenen Bilder für diese Adresse. Arbeitet eine zweite Person am selben Computer, bekommt sie beim ersten Start einen der nächsten (47102 bis 47120) und behält ihn. Belegt ein anderes Programm den Port, weicht MatPixel für diesen Start aus; die Bilder vom letzten Mal sind wieder da, sobald er frei ist.
 
