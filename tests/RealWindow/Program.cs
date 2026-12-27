@@ -345,7 +345,7 @@ async Task FormsAsync()
     foreach (var digit in new[] { "4", "0", "0" }) await Hand.KeyAsync(digit);
     await Hand.KeyAsync("enter");
     await Until(async () => await Dialogs() == 0, "Enter answers it");
-    await Until(async () => await AskAsync("matpixel.busy + ' ' + matpixel.doc.width + ' ' + matpixel.doc.height") == "false 400 400", "the picture is as large as somebody typed");
+    await Until(async () => await AskAsync("!!matpixel.busy + ' ' + matpixel.doc.width + ' ' + matpixel.doc.height") == "false 400 400", "the picture is as large as somebody typed");
     await AskAsync("matpixel.setTool('hand')");
     await Hand.KeyAsync("b");
     await Until(async () => await Tool() == "brush", "and the page has the keys");
@@ -368,7 +368,7 @@ async Task PenAsync()
     await Task.Delay(500);
     var (from, to) = (await AtAsync(60, 200), await AtAsync(340, 200));
     await Hand.PenAsync(browser!.Control, from, to);
-    await Until(async () => await AskAsync("matpixel.busy") == "false", "a line of the pen");
+    await Until(async () => await AskAsync("!!matpixel.busy") == "false", "a line of the pen");
     var (thin, wide) = (await WidthAsync(90), await WidthAsync(310));
     Picture("2-pen");
     Check(thin > 0 && thin * 2 < wide, $"grows with its pressure ({thin} and {wide} pixels)");
