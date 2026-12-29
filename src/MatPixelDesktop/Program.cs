@@ -39,6 +39,7 @@ internal static class Program
     /// <summary>Also used by the previewer.</summary>
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>()
         .UsePlatformDetect()
+        .UseMatFonts()
         .UseMatAppMenu()
         // A menu is a window of its own: drawn into ours it would lie behind the browser.
         .With(new Win32PlatformOptions { OverlayPopups = false })
