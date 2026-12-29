@@ -53,7 +53,7 @@ internal sealed unsafe class LinuxWebView : NativeControlHost
     private IntPtr _window, _view, _context, _parent;
     private nuint _xid;
 
-    static LinuxWebView() => Window.WindowOpenedEvent.AddClassHandler<Window>((window, _) => GiveKeysTo(window));
+    static LinuxWebView() => Window.WindowOpenedEvent.AddClassHandler<Window>((window, _) => Dispatcher.UIThread.Post(() => GiveKeysTo(window))); // the event comes before the window has its owner
 
     /// <summary>What is missing on this computer ("libwebkit2gtk-4.1.so.0"), or null when the browser can start.</summary>
     public static string? Missing => Problem.Value;
