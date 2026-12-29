@@ -1,6 +1,6 @@
 # MatPixel (Desktop)
 
-MatPixel für Windows und macOS: ein Bildeditor mit Ebenen, derselbe wie [MatPixel](https://github.com/Real-TTX/MatPixel) im Browser. Geöffnet und gespeichert wird direkt in deinen Ordnern, auch auf einem NAS, ohne Server und ohne Internet. Wer will, verbindet einen MatPixel-Server, MatCloud oder MatPhoto.
+MatPixel für Windows, macOS und Linux: ein Bildeditor mit Ebenen, derselbe wie [MatPixel](https://github.com/Real-TTX/MatPixel) im Browser. Geöffnet und gespeichert wird direkt in deinen Ordnern, auch auf einem NAS, ohne Server und ohne Internet. Wer will, verbindet einen MatPixel-Server, MatCloud oder MatPhoto.
 
 ![Der Editor: Werkzeuge links, Farbe und Ebenen rechts](docs/images/editor-light.png)
 
@@ -16,6 +16,8 @@ MatPixel für Windows und macOS: ein Bildeditor mit Ebenen, derselbe wie [MatPix
 ## Laden
 
 [Neueste Version](https://github.com/Real-TTX/MatPixelDesktop/releases/tag/release-channel): unter Windows `MatPixelSetup.exe`, auf dem Mac `MatPixel-macOS-arm64.dmg` (Apple Silicon) oder `MatPixel-macOS-x64.dmg` (Intel). Die Mac-App ist noch nicht bei Apple beglaubigt; beim ersten Mal unter Systemeinstellungen › Datenschutz & Sicherheit „Dennoch öffnen“ wählen.
+
+- **Linux** (x64): `MatPixel-linux-x64.tar.gz` entpacken und `./install.sh` starten – ohne Root-Rechte; `./install.sh --remove` entfernt es wieder.
 
 ## Was die App mehr kann als der Browser
 
