@@ -127,7 +127,7 @@ internal sealed class StartPage : Page
     }
 
     private Tile TileOf(string path, string detail, Func<Task<byte[]?>> preview, params MenuItem[] more) =>
-        TileOf(Path.GetFileName(path), detail, path, preview, () => _ = Window.OpenAsync([path]), [Ui.MenuItem("folder-open", OperatingSystem.IsMacOS() ? T("Im Finder zeigen", "Show in Finder") : T("Im Explorer zeigen", "Show in Explorer"), () => Ui.ShowInFolder(path)), .. more]);
+        TileOf(Path.GetFileName(path), detail, path, preview, () => _ = Window.OpenAsync([path]), [Ui.MenuItem("folder-open", OperatingSystem.IsMacOS() ? T("Im Finder zeigen", "Show in Finder") : OperatingSystem.IsLinux() ? T("Im Dateimanager zeigen", "Show in the file manager") : T("Im Explorer zeigen", "Show in Explorer"), () => Ui.ShowInFolder(path)), .. more]);
 
     private static Tile TileOf(string name, string detail, string where, Func<Task<byte[]?>> preview, Action open, IReadOnlyList<MenuItem> menu)
     {
