@@ -150,7 +150,10 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - name: What the window needs
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb openbox xdotool xclip dbus-x11 x11-utils imagemagick desktop-file-utils libsecret-1-0 libxtst6 libxi6 libxfixes3 libxrandr2 libwebkit2gtk-4.1-0 > /dev/null
+        timeout-minutes: 15
+        run: |
+          . scripts/ci-retry.sh   # install_packages
+          install_packages xvfb openbox xdotool xclip dbus-x11 x11-utils imagemagick desktop-file-utils libsecret-1-0 libxtst6 libxi6 libxfixes3 libxrandr2 libwebkit2gtk-4.1-0
       - name: Build
         run: |
           dotnet build MatPixelDesktop.slnx -c Release
@@ -210,7 +213,11 @@ jobs:
           dotnet build external/MatPixel/src/MatPixel -c Release
       - name: Browser
         working-directory: tests/e2e
-        run: npm ci && npx playwright-core install --with-deps chromium-headless-shell
+        run: |
+          . ../../scripts/ci-retry.sh   # attempts
+          npm ci
+          attempts sudo timeout -k 10 240 "$(which node)" node_modules/playwright-core/cli.js install-deps chromium-headless-shell
+          npx playwright-core install chromium-headless-shell
       - name: Start MatPixel
         env:
           ConnectionStrings__Default: Host=localhost;Port=5432;Username=postgres;Password=postgres;Database=matpixel
@@ -258,12 +265,16 @@ jobs:
       # The packages before their list: nobody reads of a package that is not there yet.
       - name: Publish
         if: needs.version.outputs.channel == 'release'
+        timeout-minutes: 45
         run: |
+          . scripts/ci-retry.sh   # create_release, retry
           cd packages
-          gh release view release-channel > /dev/null 2>&1 || gh release create release-channel --target "$GITHUB_SHA" --title MatPixel --notes "Immer die neueste Version. Windows: MatPixelSetup.exe. Mac: MatPixel-macOS-arm64.dmg (Apple Silicon) oder -x64.dmg (Intel). Installierte Versionen aktualisieren sich von hier aus selbst."
-          gh release upload release-channel MatPixelSetup.exe MatPixel-macOS-*.dmg MatPixel-macOS-*.zip MatPixel-linux-x64.tar.gz --clobber
-          gh release upload release-channel matpixel-update.json --clobber
-          gh release edit release-channel --title "MatPixel $VERSION (neueste Version)"
+          create_release release-channel --target "$GITHUB_SHA" --title MatPixel --notes "Immer die neueste Version. Windows: MatPixelSetup.exe. Mac: MatPixel-macOS-arm64.dmg (Apple Silicon) oder -x64.dmg (Intel). Installierte Versionen aktualisieren sich von hier aus selbst."
+          retry 120 gh release upload release-channel MatPixelSetup.exe MatPixel-macOS-*.dmg MatPixel-macOS-*.zip MatPixel-linux-x64.tar.gz --clobber
+          retry 120 gh release upload release-channel matpixel-update.json --clobber
+          retry 60 gh release edit release-channel --title "MatPixel $VERSION (neueste Version)"
           mv MatPixelSetup.exe "MatPixelSetup-$VERSION.exe"; for arch in arm64 x64; do mv MatPixel-macOS-$arch.dmg "MatPixel-$VERSION-macOS-$arch.dmg"; done
-          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "MatPixel $VERSION" --generate-notes "MatPixelSetup-$VERSION.exe" MatPixel-$VERSION-macOS-*.dmg
-          gh release upload "v$VERSION" *-linux-x64.tar.gz
+          # a draft until all files are there, so that nobody sees a release half done
+          create_release "v$VERSION" --draft --target "$GITHUB_SHA" --title "MatPixel $VERSION" --generate-notes
+          retry 120 gh release upload "v$VERSION" "MatPixelSetup-$VERSION.exe" MatPixel-$VERSION-macOS-*.dmg *-linux-x64.tar.gz --clobber
+          retry 60 gh release edit "v$VERSION" --draft=false
