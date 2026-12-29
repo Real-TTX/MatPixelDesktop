@@ -42,6 +42,13 @@ internal static class LinuxHand
     /// <summary>What another program finds in the clipboard.</summary>
     public static string TextOnClipboard() => Run("timeout", "3", "xclip", "-selection", "clipboard", "-o");
 
+    /// <summary>Before the app starts: on an X server nobody has copied on yet, Avalonia finds no names for the formats and reads nothing later on. No desktop is that empty.</summary>
+    public static void UseClipboard()
+    {
+        Copy("before the start");
+        TextOnClipboard();
+    }
+
     /// <summary>Another program copies a text.</summary>
     public static void Copy(string text) => Run("bash", "-c", "printf %s \"$0\" | xclip -selection clipboard -i > /dev/null 2>&1", text);
 

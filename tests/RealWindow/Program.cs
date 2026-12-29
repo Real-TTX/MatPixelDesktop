@@ -36,7 +36,11 @@ if (OperatingSystem.IsWindows())
     thread.Start();
     thread.Join();
 }
-else Start();
+else
+{
+    if (OperatingSystem.IsLinux()) LinuxHand.UseClipboard();
+    Start();
+}
 // The program ends with its window, so the last checks are made behind it.
 try
 {
@@ -436,7 +440,7 @@ async Task WindowsHeadAsync(EditorHead head)
     await Until(() => head.IsReady, "the menus are back once more");
 }
 
-// On Linux as another program reads it: Avalonia does not get what the browser in the same process has copied.
+// On Linux as another program reads it, which is what counts there.
 async Task<string?> TextOnClipboard() => OperatingSystem.IsLinux() ? LinuxHand.TextOnClipboard() : await window!.Clipboard!.TryGetTextAsync();
 async Task<int> Layers() => int.TryParse(await AskAsync("matpixel.doc.layers.length"), out var count) ? count : -1;
 async Task<string> Tool() => await AskAsync("matpixel.tool");
