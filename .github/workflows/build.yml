@@ -150,7 +150,7 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - name: What the window needs
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb dbus-x11 x11-utils imagemagick desktop-file-utils libsecret-1-0 libxtst6 libxi6 libxfixes3 libxrandr2 libwebkit2gtk-4.1-0 > /dev/null
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb openbox xdotool dbus-x11 x11-utils imagemagick desktop-file-utils libsecret-1-0 libxtst6 libxi6 libxfixes3 libxrandr2 libwebkit2gtk-4.1-0 > /dev/null
       - name: Build
         run: |
           dotnet build MatPixelDesktop.slnx -c Release
@@ -161,7 +161,7 @@ jobs:
           dotnet build tests/RealWindow -c Release
           mkdir -p shots/window
           trap 'cp "$RUNNER_TEMP"/real-window/[1-9]*.png shots/window/ || true' EXIT
-          timeout 420 xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- dotnet run --project tests/RealWindow -c Release --no-build -- "$RUNNER_TEMP/real-window"
+          timeout 420 xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- bash -c 'openbox & sleep 1; dotnet run --project tests/RealWindow -c Release --no-build -- "$RUNNER_TEMP/real-window"'
       - name: Package, install, start and remove
         if: ${{ !cancelled() }}
         run: |

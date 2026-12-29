@@ -4,7 +4,7 @@ using Avalonia.Controls;
 using MatPixelDesktop.Browser;
 using static MatPixelDesktop.Browser.ObjectiveC;
 
-/// <summary>Keys and clicks. On Windows they are those of the system and go to whatever is in front, so only where nobody works; on a Mac they go into the own program.</summary>
+/// <summary>Keys and clicks. On Windows and Linux they are those of the system and go to whatever is in front, so only where nobody works; on a Mac they go into the own program.</summary>
 internal static class Hand
 {
     [Flags]
@@ -15,6 +15,7 @@ internal static class Hand
     public static async Task KeyAsync(string key, With with = With.Nothing)
     {
         if (OperatingSystem.IsWindows()) PressOnWindows(key, with);
+        else if (OperatingSystem.IsLinux()) await LinuxHand.KeyAsync(key, with.HasFlag(With.Main), with.HasFlag(With.Shift), with.HasFlag(With.Alt));
         else PressOnMac(key, with);
         await Task.Delay(150);
     }
@@ -74,32 +75,34 @@ internal static class Hand
     /// <summary>Pressed at the first point, let go at the last one.</summary>
     public static async Task DragAsync(Visual target, params Point[] way)
     {
-        Move(way[0], isHeld: false);
+        await Move(way[0], isHeld: false);
         await Task.Delay(120);
-        Press(way[0], isDown: true);
+        await Press(way[0], isDown: true);
         foreach (var point in way.Skip(1))
         {
             await Task.Delay(30);
-            Move(point, isHeld: true);
+            await Move(point, isHeld: true);
         }
         await Task.Delay(60);
-        Press(way[^1], isDown: false);
+        await Press(way[^1], isDown: false);
         await Task.Delay(250);
 
-        void Move(Point at, bool isHeld)
+        async Task Move(Point at, bool isHeld)
         {
             if (OperatingSystem.IsWindows())
             {
                 var point = target.PointToScreen(at);
                 SetCursorPos(point.X, point.Y);
             }
+            else if (OperatingSystem.IsLinux()) await LinuxHand.MoveAsync(target, at);
             // NSEventTypeLeftMouseDragged, …MouseMoved
             else MouseOnMac(target, at, isHeld ? 6u : 5u);
         }
 
-        void Press(Point at, bool isDown)
+        async Task Press(Point at, bool isDown)
         {
             if (OperatingSystem.IsWindows()) SendInput(1, [new Input { Type = 0, Data = new Data { Mouse = new Mouse { Flags = isDown ? 2u : 4u } } }], Marshal.SizeOf<Input>());
+            else if (OperatingSystem.IsLinux()) await LinuxHand.PressAsync(isDown);
             else MouseOnMac(target, at, isDown ? 1u : 2u);
         }
     }
@@ -267,5 +270,5 @@ internal static class Hand
     }
 
     /// <summary>True when the window of the program is the one that gets the keys. Behind a locked screen there is none.</summary>
-    public static bool HasKeys => OperatingSystem.IsWindows() || Send(Application, Selector("keyWindow")) != IntPtr.Zero;
+    public static bool HasKeys => !OperatingSystem.IsMacOS() || Send(Application, Selector("keyWindow")) != IntPtr.Zero;
 }

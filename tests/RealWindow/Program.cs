@@ -27,7 +27,7 @@ MainWindow? window = null;
 var (closing, isClosed, isPretending) = (new Stopwatch(), false, false);
 var make = Browsers.Make;
 Browsers.Make = options => browser = make(options);
-using var limit = new Timer(_ => { Console.WriteLine("WRONG: it takes longer than 180 seconds"); Environment.Exit(3); }, null, TimeSpan.FromSeconds(180), Timeout.InfiniteTimeSpan);
+using var limit = new Timer(_ => { Console.WriteLine($"WRONG: it takes longer than {(OperatingSystem.IsLinux() ? 360 : 180)} seconds"); Environment.Exit(3); }, null, TimeSpan.FromSeconds(OperatingSystem.IsLinux() ? 360 : 180), Timeout.InfiniteTimeSpan);
 
 if (OperatingSystem.IsWindows())
 {
@@ -69,7 +69,7 @@ async Task WorkAsync()
 
     await window!.ShowEditorAsync();
 #if !WINDOWS
-    ((WebKitBrowser)browser!).CountAsSeen();
+    if (OperatingSystem.IsMacOS()) ((WebKitBrowser)browser!).CountAsSeen();
 #endif
     await Until(async () => await AskAsync("document.querySelector('[data-ready=\"true\"]') ? 'ready' : 'waiting'") == "ready", "the editor is ready");
     await PictureAsync("2-editor");
@@ -194,7 +194,7 @@ async Task HeadAsync()
     Check(await Layers() == 3, "and leaves the picture alone");
     await AskAsync("document.getElementById('field').remove()");
     await ToolsAsync();
-    if (OperatingSystem.IsWindows()) await WindowsHeadAsync(head);
+    if (!OperatingSystem.IsMacOS()) await WindowsHeadAsync(head);
     await AskAsync("matpixel.setTool('hand')");
     await Hand.KeyAsync("b");
     await Until(async () => await Tool() == "brush", "in the end the page has the keys");
@@ -387,7 +387,7 @@ async Task PenAsync()
     async Task<int> WidthAsync(int x) => int.Parse(await AskAsync($"await (async () => {{ await matpixel.engine.prepare?.(matpixel.doc); let k = 0; for (let y = 0; y < 400; y++) {{ const p = matpixel.engine.pixel({x}, y); if (p[0] + p[1] + p[2] < 60 && p[3] > 200) {{ k++; }} }} return k; }})()"));
 }
 
-// What only a window of Windows has: menus that open above the page.
+// What only a window of Windows and Linux has: menus that open above the page.
 async Task WindowsHeadAsync(EditorHead head)
 {
     var menu = head.GetVisualDescendants().OfType<Menu>().Single();
@@ -396,8 +396,11 @@ async Task WindowsHeadAsync(EditorHead head)
     await AskAsync("matpixel.setTool('hand')");
     await Hand.KeyAsync("e");
     await Until(async () => await Tool() == "eraser", "after a click on the title bar the page still has the keys");
-    await Hand.KeyAsync($"{tops[3].Tag}", Hand.With.Alt);
+    // GTK does not ask the window whether a letter with Alt is one of its menus.
+    if (OperatingSystem.IsWindows()) await Hand.KeyAsync($"{tops[3].Tag}", Hand.With.Alt);
+    else await Hand.ClickAsync(tops[3]);
     await Until(() => tops[3].IsSubMenuOpen, "Alt and a letter open a menu");
+    if (OperatingSystem.IsLinux()) await Hand.KeyAsync("Down");
     await Task.Delay(300);
     Screen("2-menu");
     await Hand.KeyAsync("enter");
@@ -460,7 +463,8 @@ async Task CrashAsync()
     // The process behind all pages.
     Process.GetProcessById((int)((WebView2Browser)browser!).BrowserProcess).Kill();
 #else
-    var process = ((WebKitBrowser)browser!).PageProcess;
+    // On Linux it is the one of our own children with this name (cut off by the kernel).
+    var process = OperatingSystem.IsMacOS() ? ((WebKitBrowser)browser!).PageProcess : Process.GetProcessesByName("WebKitWebProcess").Where(one => File.ReadAllText($"/proc/{one.Id}/stat").Split(')')[^1].Split(' ')[2] == $"{Environment.ProcessId}").Select(one => one.Id).FirstOrDefault();
     Check(process > 0, $"the page has a process of its own ({process})");
     Process.GetProcessById(process).Kill();
     await Task.CompletedTask;
@@ -505,11 +509,13 @@ internal static partial class Shot
         var handle = window.TryGetPlatformHandle()!.Handle;
         if (OperatingSystem.IsMacOS()) TakeOnMac(handle, file);
         else if (OperatingSystem.IsWindows()) TakeOnWindows(handle, (int)(window.Bounds.Width * window.RenderScaling), (int)(window.Bounds.Height * window.RenderScaling), file);
+        else LinuxHand.Take(window, file);
     }
 
     /// <summary>The place of the window on the screen, with what lies above it: a menu is a window of its own.</summary>
     public static void TakeScreen(Window window, string file)
     {
+        if (OperatingSystem.IsLinux()) LinuxHand.Take(window, file);
         if (!OperatingSystem.IsWindows()) return;
         var (width, height) = ((int)(window.Bounds.Width * window.RenderScaling), (int)(window.Bounds.Height * window.RenderScaling));
         using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Opaque));
