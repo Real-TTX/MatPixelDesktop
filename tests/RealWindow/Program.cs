@@ -404,15 +404,13 @@ async Task WindowsHeadAsync(EditorHead head)
 {
     var menu = head.GetVisualDescendants().OfType<Menu>().Single();
     var tops = menu.Items.OfType<MenuItem>().ToList();
-    await Hand.ClickAsync(head, new Avalonia.Point(head.Bounds.Width * 0.45, 4));
+    // The letters of Linux are wider: there the menus reach further to the right.
+    await Hand.ClickAsync(head, OperatingSystem.IsLinux() ? tops[^1].TranslatePoint(new Avalonia.Point(tops[^1].Bounds.Width + 6, 4), head)!.Value : new Avalonia.Point(head.Bounds.Width * 0.45, 4));
     await AskAsync("matpixel.setTool('hand')");
     await Hand.KeyAsync("e");
     await Until(async () => await Tool() == "eraser", "after a click on the title bar the page still has the keys");
-    // GTK does not ask the window whether a letter with Alt is one of its menus.
-    if (OperatingSystem.IsWindows()) await Hand.KeyAsync($"{tops[3].Tag}", Hand.With.Alt);
-    else await Hand.ClickAsync(tops[3]);
+    await Hand.KeyAsync($"{tops[3].Tag}".ToLowerInvariant(), Hand.With.Alt);
     await Until(() => tops[3].IsSubMenuOpen, "Alt and a letter open a menu");
-    if (OperatingSystem.IsLinux()) await Hand.KeyAsync("Down");
     await Task.Delay(300);
     Screen("2-menu");
     await Hand.KeyAsync("enter");
