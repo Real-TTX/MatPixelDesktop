@@ -21,8 +21,8 @@ internal static class LinuxHand
 
     public static Task PressAsync(bool isDown) => RunAsync("xdotool", isDown ? "mousedown" : "mouseup", "1");
 
-    /// <summary>The window has the keys, not the page in it: that is a window of its own to the X server.</summary>
-    public static bool HasKeys(TopLevel window) => Run("xdotool", "getwindowfocus").Trim() == $"{(long)window.TryGetPlatformHandle()!.Handle}";
+    /// <summary>The window has the keys, not the page in it: that is a window of its own to the X server (without -f xdotool names the window around it).</summary>
+    public static bool HasKeys(TopLevel window) => Run("xdotool", "getwindowfocus", "-f").Trim() == $"{(long)window.TryGetPlatformHandle()!.Handle}";
 
     /// <summary>The place of the window on the screen, with what the browser has drawn in it and what lies above it.</summary>
     public static void Take(TopLevel window, string file)
@@ -35,7 +35,7 @@ internal static class LinuxHand
     public static void Tell(Window window, string file)
     {
         foreach (var one in window.OwnedWindows.Append(window)) Console.WriteLine($"  {one.GetType().Name} {(long)one.TryGetPlatformHandle()!.Handle}: active {one.IsActive}, visible {one.IsVisible}");
-        Console.WriteLine("  the keys: " + Run("xdotool", "getwindowfocus").Trim());
+        Console.WriteLine("  the keys: " + Run("xdotool", "getwindowfocus", "-f").Trim());
         Run("import", "-silent", "-window", "root", file);
     }
 
