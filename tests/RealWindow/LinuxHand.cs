@@ -7,7 +7,8 @@ internal static class LinuxHand
 {
     public static async Task KeyAsync(string key, bool isMain, bool isShift, bool isAlt)
     {
-        var name = key switch { "enter" => "Return", "escape" => "Escape", "f10" => "F10", _ => key };
+        // F10 by its number: by its name the xdotool of Ubuntu 26.04 presses Alt with it.
+        var name = key switch { "enter" => "Return", "escape" => "Escape", "f10" => "76", _ => key };
         await RunAsync("xdotool", "key", (isMain ? "ctrl+" : "") + (isShift ? "shift+" : "") + (isAlt ? "alt+" : "") + name);
     }
 
