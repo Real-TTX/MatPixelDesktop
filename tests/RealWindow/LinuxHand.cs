@@ -39,12 +39,11 @@ internal static class LinuxHand
         Run("import", "-silent", "-window", "root", file);
     }
 
-    /// <summary>For the log: what another program finds in the clipboard.</summary>
-    public static void TellClipboard()
-    {
-        Console.WriteLine("  its formats: " + Run("timeout", "3", "xclip", "-selection", "clipboard", "-o", "-t", "TARGETS").ReplaceLineEndings(" "));
-        Console.WriteLine("  its text: " + Run("timeout", "3", "xclip", "-selection", "clipboard", "-o"));
-    }
+    /// <summary>What another program finds in the clipboard.</summary>
+    public static string TextOnClipboard() => Run("timeout", "3", "xclip", "-selection", "clipboard", "-o");
+
+    /// <summary>Another program copies a text.</summary>
+    public static void Copy(string text) => Run("bash", "-c", "printf %s \"$0\" | xclip -selection clipboard -i > /dev/null 2>&1", text);
 
     private static Task<string> RunAsync(string program, params string[] arguments) => Task.Run(() => Run(program, arguments));
 

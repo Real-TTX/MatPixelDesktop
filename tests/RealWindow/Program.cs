@@ -193,9 +193,13 @@ async Task HeadAsync()
     await Hand.KeyAsync("j", Hand.With.Main);
     await Task.Delay(400);
     Console.WriteLine($"  the field: {await AskAsync("document.hasFocus() + ' ' + document.activeElement.id + ' ' + document.activeElement.selectionStart + '-' + document.activeElement.selectionEnd + document.activeElement.title")}, the clipboard: {await window.Clipboard!.TryGetTextAsync() ?? "no text"}");
-    if (OperatingSystem.IsLinux()) LinuxHand.TellClipboard();
-    await Until(async () => await window.Clipboard!.TryGetTextAsync() == "37", "in a field the keys select and copy its text");
+    await Until(async () => await TextOnClipboard() == "37", "in a field the keys select and copy its text");
     Check(await Layers() == 3, "and leaves the picture alone");
+    if (OperatingSystem.IsLinux())
+    {
+        LinuxHand.Copy("from elsewhere");
+        await Until(async () => await window.Clipboard!.TryGetTextAsync() == "from elsewhere", "the window reads what another program has copied");
+    }
     await AskAsync("document.getElementById('field').remove()");
     await ToolsAsync();
     if (!OperatingSystem.IsMacOS()) await WindowsHeadAsync(head);
@@ -432,6 +436,8 @@ async Task WindowsHeadAsync(EditorHead head)
     await Until(() => head.IsReady, "the menus are back once more");
 }
 
+// On Linux as another program reads it: Avalonia does not get what the browser in the same process has copied.
+async Task<string?> TextOnClipboard() => OperatingSystem.IsLinux() ? LinuxHand.TextOnClipboard() : await window!.Clipboard!.TryGetTextAsync();
 async Task<int> Layers() => int.TryParse(await AskAsync("matpixel.doc.layers.length"), out var count) ? count : -1;
 async Task<string> Tool() => await AskAsync("matpixel.tool");
 // The questions are windows. Behind a locked screen the one in front has to be told that it is.
