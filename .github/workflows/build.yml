@@ -266,3 +266,4 @@ jobs:
           gh release edit release-channel --title "MatPixel $VERSION (neueste Version)"
           mv MatPixelSetup.exe "MatPixelSetup-$VERSION.exe"; for arch in arm64 x64; do mv MatPixel-macOS-$arch.dmg "MatPixel-$VERSION-macOS-$arch.dmg"; done
           gh release create "v$VERSION" --target "$GITHUB_SHA" --title "MatPixel $VERSION" --generate-notes "MatPixelSetup-$VERSION.exe" MatPixel-$VERSION-macOS-*.dmg
+          gh release upload "v$VERSION" *-linux-x64.tar.gz
