@@ -1,4 +1,4 @@
-MatDesktop 0.8.2 – a copy from MatDesign src/MatDesktop (tools/matdesktop-copy.js --client)
-826bb3c30f40a544e00f13dd79f27e98dcd096b7fb26546b4738013048b9c2bc  Client/MatDeviceClient.cs
-073768a8464e967224dbee1117a3e87cb8890e605cb144bde8dae2c476e1e214  Client/MatTokenStore.cs
-8444e6eb46681ca632ee9c42ea6b251c329ce34209fcfdc084ab06b1b924916a  MatDesktopInfo.cs
+MatDesktop 0.8.3 – a copy from MatDesign src/MatDesktop (tools/matdesktop-copy.js --client)
+a9b0f46c6bcd24b04dda4b12ac836cb3f1aad7a697acdb316ed372b725915fef  Client/MatDeviceClient.cs
+7642eb0c783acbd1dbdbff6b0f8ec353f4928cc1a9dd902ad9ad96f5eedf8efa  Client/MatTokenStore.cs
+0b7a6238276a80760cc8e8b67bf16b9a0f7f211c1eac6a3414aa56c6d385efcd  MatDesktopInfo.cs
