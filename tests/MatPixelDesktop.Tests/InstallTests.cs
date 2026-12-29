@@ -41,6 +41,28 @@ public sealed class InstallTests
         finally { if (OperatingSystem.IsWindows()) Registry.CurrentUser.DeleteSubKeyTree(key, throwOnMissingSubKey: false); }
     }
 
+    /// <summary>What MatLauncher passes on after it has installed MatPixel on a Mac or under Linux ("--configure").</summary>
+    [Fact]
+    public async Task The_choices_without_a_setup()
+    {
+        await using var app = new TestApp();
+        var key = @"Software\MatPixelTest\" + Guid.NewGuid().ToString("N");
+        var autostart = new Autostart(OperatingSystem.IsWindows() ? key : app.Folder("agents"));
+        var settings = new JsonFile<AppSettings>(app.Core.Paths.SettingsFile);
+        void Configure(params string[] options) => InstallChoices.Parse(["--configure", .. options]).Apply(autostart, "/opt/MatPixel/MatPixel", settings);
+        try
+        {
+            Configure("--autostart=yes", "--automatic-updates=no", "--minimize-to-tray=yes", "--file-types=default");
+            Assert.True(autostart.IsOn);
+            Assert.Equal((false, true), (settings.Read().UpdatesItself, settings.Read().MinimizesToTray));
+            // What is not said stays.
+            Configure("--autostart=no");
+            Assert.False(autostart.IsOn);
+            Assert.Equal((false, true), (settings.Read().UpdatesItself, settings.Read().MinimizesToTray));
+        }
+        finally { if (OperatingSystem.IsWindows()) Registry.CurrentUser.DeleteSubKeyTree(key, throwOnMissingSubKey: false); }
+    }
+
     [Fact]
     public async Task Install_update_and_remove_on_Windows()
     {

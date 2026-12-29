@@ -1,5 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
+using MatPixelDesktop.Core.Infrastructure;
+using MatPixelDesktop.Core.Models;
 
 namespace MatPixelDesktop.Core.Business;
 
@@ -56,6 +58,14 @@ public sealed record InstallChoices(bool? DesktopShortcut = null, bool? Autostar
             };
         }
         return choices;
+    }
+
+    /// <summary>Makes the choices so that every system has; what is null stays as it is. Shortcuts and the files MatPixel opens belong to the setup of Windows.</summary>
+    public void Apply(Autostart autostart, string program, JsonFile<AppSettings> settings)
+    {
+        if (Autostart is { } starts) autostart.Set(starts, program);
+        if (AutomaticUpdates is not null || MinimizeToTray is not null)
+            settings.Update(item => item with { UpdatesItself = AutomaticUpdates ?? item.UpdatesItself, MinimizesToTray = MinimizeToTray ?? item.MinimizesToTray });
     }
 
     private static bool FileTypes(string value)

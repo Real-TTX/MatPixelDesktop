@@ -74,10 +74,8 @@ public sealed class Installation(InstallPlaces places, string version, Func<bool
             if (hasLink) Link(DesktopLink);
             else File.Delete(DesktopLink);
         }
-        if (choices.Autostart is { } starts) places.Autostart.Set(starts, Executable);
         if (choices.OwnFiles is { } isOwn) places.Files.Set(Executable, isOwn);
-        if (choices.AutomaticUpdates is not null || choices.MinimizeToTray is not null)
-            settings.Update(item => item with { UpdatesItself = choices.AutomaticUpdates ?? item.UpdatesItself, MinimizesToTray = choices.MinimizeToTray ?? item.MinimizesToTray });
+        choices.Apply(places.Autostart, Executable, settings);
     }
 
     /// <summary>The pictures always stay. With <paramref name="data"/> the settings of this computer go as well, and with them what the editor has kept of unsaved pictures.</summary>
