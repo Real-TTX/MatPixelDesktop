@@ -418,6 +418,11 @@ async Task WindowsHeadAsync(EditorHead head)
     await Hand.KeyAsync("escape");
     await Until(async () => await Dialogs() == 0, "the page has the keys again");
     await Until(() => head.IsReady, "the menus are back");
+    if (OperatingSystem.IsLinux())
+    {
+        await Until(() => !LinuxHand.HasKeys(window!), "and the page has the keys");
+        await Task.Delay(300);
+    }
     await Hand.KeyAsync("f10");
     await Until(() => tops[0].IsSubMenuOpen, "F10 opens the first one");
     await Hand.KeyAsync("escape");
