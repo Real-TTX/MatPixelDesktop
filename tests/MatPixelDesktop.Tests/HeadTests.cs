@@ -61,7 +61,7 @@ public sealed class HeadTests
             await page.PostAsync("/host/native/head", State(pictures, "c"));
             foreach (var (id, name) in new[] { "a", "b", "c" }.Zip(small)) await page.PutAsync("/host/native/pictures/" + id, Sample.Preview(name, ""));
             await browser.SayAsync(Say("Mops", "Pug"), 3);
-            await Until(() => head.IsReady && TilesOf(window).Count == 3);
+            await Until(() => head.IsReady && TilesOf(window).Count == 3 && Texts(window).Contains(Say("Mops", "Pug")));
             // On a Mac they are in the menu bar of the system.
             var menu = head.GetVisualDescendants().OfType<Menu>().SingleOrDefault();
             Assert.Equal(OperatingSystem.IsMacOS(), menu is null);
