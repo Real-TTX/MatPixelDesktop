@@ -185,14 +185,15 @@ async Task HeadAsync()
 
     // In a field the same keys mean the text, and none of them reaches the picture.
     // One of its own: on a small screen those of the editor are folded away.
-    await AskAsync("(() => { const field = document.createElement('input'); field.id = 'field'; field.style.setProperty('position', 'fixed'); field.style.setProperty('left', '60px'); field.style.setProperty('top', '60px'); document.body.append(field); field.focus(); field.value = '37'; return 'there'; })()");
+    await AskAsync("(() => { const field = document.createElement('input'); field.id = 'field'; field.style.setProperty('position', 'fixed'); field.style.setProperty('left', '60px'); field.style.setProperty('top', '60px'); document.body.append(field); field.focus(); field.value = '37'; field.addEventListener('copy', () => { field.title += ' copy'; }); field.addEventListener('keydown', e => { field.title += ' ' + e.key + (e.ctrlKey ? '+ctrl' : ''); }); return 'there'; })()");
     if (OperatingSystem.IsLinux()) await Until(() => !LinuxHand.HasKeys(window), "after the question the page has the keys again");
     await Task.Delay(300);
     await Hand.KeyAsync("a", Hand.With.Main);
     await Hand.KeyAsync("c", Hand.With.Main);
     await Hand.KeyAsync("j", Hand.With.Main);
     await Task.Delay(400);
-    Console.WriteLine($"  the field: {await AskAsync("document.hasFocus() + ' ' + document.activeElement.id + ' ' + document.activeElement.selectionStart + '-' + document.activeElement.selectionEnd")}, the clipboard: {await window.Clipboard!.TryGetTextAsync() ?? "no text"}");
+    Console.WriteLine($"  the field: {await AskAsync("document.hasFocus() + ' ' + document.activeElement.id + ' ' + document.activeElement.selectionStart + '-' + document.activeElement.selectionEnd + document.activeElement.title")}, the clipboard: {await window.Clipboard!.TryGetTextAsync() ?? "no text"}");
+    if (OperatingSystem.IsLinux()) LinuxHand.TellClipboard();
     await Until(async () => await window.Clipboard!.TryGetTextAsync() == "37", "in a field the keys select and copy its text");
     Check(await Layers() == 3, "and leaves the picture alone");
     await AskAsync("document.getElementById('field').remove()");

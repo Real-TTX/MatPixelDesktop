@@ -39,6 +39,13 @@ internal static class LinuxHand
         Run("import", "-silent", "-window", "root", file);
     }
 
+    /// <summary>For the log: what another program finds in the clipboard.</summary>
+    public static void TellClipboard()
+    {
+        Console.WriteLine("  its formats: " + Run("timeout", "3", "xclip", "-selection", "clipboard", "-o", "-t", "TARGETS").ReplaceLineEndings(" "));
+        Console.WriteLine("  its text: " + Run("timeout", "3", "xclip", "-selection", "clipboard", "-o"));
+    }
+
     private static Task<string> RunAsync(string program, params string[] arguments) => Task.Run(() => Run(program, arguments));
 
     private static string Run(string program, params string[] arguments)
