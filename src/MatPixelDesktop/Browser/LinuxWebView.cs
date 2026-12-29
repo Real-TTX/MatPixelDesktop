@@ -211,6 +211,7 @@ internal sealed unsafe class LinuxWebView : NativeControlHost
     /// <summary>The window of GTK is a child of Avalonia's: no window manager gives it the keys, a press in it does.</summary>
     private void FocusView()
     {
+        _wants = _xid;
         SetInputFocus(_xid);
         gtk_widget_grab_focus(_view);
     }
@@ -250,13 +251,24 @@ internal sealed unsafe class LinuxWebView : NativeControlHost
         // And back: the manager gives them to the window around the page, some time after the dialog has gone.
         window.Closed += (_, _) =>
         {
-            Enqueue(() => _wants = page[0]);
+            Enqueue(() =>
+            {
+                if (page[0] != 0)
+                {
+                    _wants = page[0];
+                }
+            });
             var again = 40;
             DispatcherTimer.Run(() =>
             {
+                if (owner.FocusManager?.GetFocusedElement() is TextBox)
+                {
+                    return false; // somebody writes in the window by now
+                }
+
                 Enqueue(() =>
                 {
-                    if (_wants != 0 && _wants == page[0] && Pages.ContainsKey(_wants) && Focused() == around)
+                    if (_wants != 0 && Pages.ContainsKey(_wants) && Focused() == around)
                     {
                         SetInputFocus(_wants);
                     }
