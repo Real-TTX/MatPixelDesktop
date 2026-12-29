@@ -27,7 +27,11 @@
   </ItemGroup>
 
   <!-- HEIC and TIFF. On a Mac the system reads them (Imaging/MacPictures.cs), and there is no native library for Intel Macs. -->
-  <ItemGroup Condition="$(DesktopTargetFramework.Contains('windows'))">
+  <PropertyGroup Condition="$(DesktopTargetFramework.Contains('windows')) Or $(RuntimeIdentifier.StartsWith('linux')) Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Linux')))">
+    <HasMagick>true</HasMagick>
+    <DefineConstants>$(DefineConstants);MAGICK</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(HasMagick)' == 'true'">
     <PackageReference Include="Magick.NET-Q8-AnyCPU" Version="15.1.0" />
   </ItemGroup>
 

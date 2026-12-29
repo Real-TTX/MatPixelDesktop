@@ -1,10 +1,10 @@
-#if WINDOWS
+#if MAGICK
 using ImageMagick;
 using MatPixelDesktop.Core.Storage;
 
 namespace MatPixelDesktop.Core.Imaging;
 
-/// <summary>HEIC and TIFF on Windows, with ImageMagick.</summary>
+/// <summary>HEIC and TIFF on Windows and Linux, with ImageMagick.</summary>
 internal static class MagickPictures
 {
     private static readonly Lazy<bool> Available = new(() =>

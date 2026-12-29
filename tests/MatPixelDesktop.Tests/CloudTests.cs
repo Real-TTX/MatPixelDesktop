@@ -45,7 +45,7 @@ public sealed class CloudTests
         List<string> told = [];
         var connection = await app.Core.ConnectAsync(cloud, told.Add, ConnectionKind.Cloud);
         Assert.Equal(["show KATZ-4711", $"open {cloud.Address}Connect?code=KATZ-4711"], told);
-        Assert.Equal(("pixel", OperatingSystem.IsMacOS() ? "macOS" : "Windows"), (cloud.App, cloud.Platform));
+        Assert.Equal(("pixel", OperatingSystem.IsMacOS() ? "macOS" : OperatingSystem.IsLinux() ? "Linux" : "Windows"), (cloud.App, cloud.Platform));
         var status = app.Core.Connections.Find(connection.Id)!;
         Assert.Equal(("cloud", "MatCloud", "ok", "lena@example.com"), (status.Connection.Kind, status.Name, status.State, status.Connection.Account));
         Assert.Equal(new PlaceAbility(Saves: true, Folders: true, Search: true, Links: false), status.Ability);

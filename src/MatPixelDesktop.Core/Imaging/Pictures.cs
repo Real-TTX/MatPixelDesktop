@@ -12,7 +12,7 @@ public static class Pictures
     private static readonly SemaphoreSlim Heavy = new(1);
 
     public static IReadOnlyList<string> Reads { get; } =
-#if WINDOWS
+#if MAGICK
         MagickPictures.IsAvailable ? ["heic", "heif", "tif", "tiff"] : [];
 #else
         OperatingSystem.IsMacOS() ? ["heic", "heif", "tif", "tiff"] : [];
@@ -32,7 +32,7 @@ public static class Pictures
     {
         // By the content and not by the name: nothing but these two reaches the big decoders.
         var kind = KindOf(content) ?? throw new HostProblem(HostProblem.Unreadable);
-#if WINDOWS
+#if MAGICK
         return MagickPictures.ToPng(content, kind, longest);
 #else
         return OperatingSystem.IsMacOS() ? MacPictures.ToPng(content, longest) : throw new HostProblem(HostProblem.Unreadable, new PlatformNotSupportedException(kind));

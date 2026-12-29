@@ -66,7 +66,7 @@ public sealed class ServiceTests
             Assert.Equal("test", config.GetProperty("version").GetString());
             Assert.Equal(JsonValueKind.Null, config.GetProperty("user").ValueKind);
             Assert.Equal("MatPixel", config.GetProperty("host").GetProperty("name").GetString());
-            Assert.Equal(OperatingSystem.IsWindows() ? "windows" : "mac", config.GetProperty("host").GetProperty("os").GetString());
+            Assert.Equal(OperatingSystem.IsWindows() ? "windows" : OperatingSystem.IsMacOS() ? "mac" : "linux", config.GetProperty("host").GetProperty("os").GetString());
             Assert.Equal(["heic", "heif", "tif", "tiff"], config.GetProperty("host").GetProperty("reads").EnumerateArray().Select(item => item.GetString()));
             Assert.Equal(["webp"], config.GetProperty("host").GetProperty("writes").EnumerateArray().Select(item => item.GetString()));
             Assert.All(Block("mp-texts").EnumerateObject(), text => Assert.StartsWith("Js.", text.Name));
@@ -281,7 +281,7 @@ public sealed class ServiceTests
         Assert.Equal("422 unreadable", await TestPage.ErrorOf(await page.SendAsync(HttpMethod.Post, "/host/encode?type=webp", new ByteArrayContent([1, 2, 3, 4]))));
 
         var fonts = (await (await page.GetAsync("/host/fonts")).Content.ReadFromJsonAsync<List<string>>())!;
-        Assert.Contains(OperatingSystem.IsWindows() ? "Arial" : "Helvetica", fonts);
+        Assert.Contains(OperatingSystem.IsWindows() ? "Arial" : OperatingSystem.IsMacOS() ? "Helvetica" : "DejaVu Sans", fonts);
         Assert.DoesNotContain(fonts, name => name[0] is '.' or '@');
         foreach (var (name, asked) in new[] { ("home", "show Home"), ("settings", "show Settings"), ("about", "show About") })
         {
