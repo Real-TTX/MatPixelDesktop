@@ -31,6 +31,14 @@ internal static class LinuxHand
         Run("import", "-silent", "-window", "root", "-crop", $"{(int)(window.ClientSize.Width * scale)}x{(int)(window.ClientSize.Height * scale)}+{at.X}+{at.Y}", "+repage", file);
     }
 
+    /// <summary>For the log, when something is wrong: who has the keys, and the whole screen.</summary>
+    public static void Tell(Window window, string file)
+    {
+        foreach (var one in window.OwnedWindows.Append(window)) Console.WriteLine($"  {one.GetType().Name} {(long)one.TryGetPlatformHandle()!.Handle}: active {one.IsActive}, visible {one.IsVisible}");
+        Console.WriteLine("  the keys: " + Run("xdotool", "getwindowfocus").Trim());
+        Run("import", "-silent", "-window", "root", file);
+    }
+
     private static Task<string> RunAsync(string program, params string[] arguments) => Task.Run(() => Run(program, arguments));
 
     private static string Run(string program, params string[] arguments)

@@ -57,6 +57,7 @@ void Start() => MatPixelDesktop.Program.BuildAvaloniaApp().AfterSetup(_ => Dispa
     catch (Exception exception)
     {
         Console.WriteLine("WRONG: " + exception);
+        if (OperatingSystem.IsLinux() && window is not null) LinuxHand.Tell(window, Path.Combine(folder, "9-wrong.png"));
         Environment.Exit(1);
     }
 }, DispatcherPriority.Background)).StartWithClassicDesktopLifetime([], ShutdownMode.OnExplicitShutdown);
