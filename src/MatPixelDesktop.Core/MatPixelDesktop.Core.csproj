@@ -17,6 +17,7 @@
     <Using Include="MatPixelDesktop.Core.Infrastructure.CoreLanguage" Static="true" />
     <Using Include="Microsoft.Extensions.Logging" />
     <InternalsVisibleTo Include="MatPixelDesktop.Tests" />
+    <InternalsVisibleTo Include="MatPixelDesktop" />
   </ItemGroup>
 
   <ItemGroup>

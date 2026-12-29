@@ -7,6 +7,7 @@ namespace MatPixelDesktop.Core.Business;
 /// Starts MatPixel when the person signs in. The entry of the system is the truth: the settings show what is there.
 ///   Windows: a value in HKCU\...\Run
 ///   macOS:   ~/Library/LaunchAgents/info.schmoldt.matpixel.desktop.plist
+///   Linux:   ~/.config/autostart/MatPixel.desktop
 /// </summary>
 /// <param name="place">The registry key or the folder; tests have one of their own.</param>
 public sealed class Autostart(string? place = null)
@@ -22,6 +23,7 @@ public sealed class Autostart(string? place = null)
     {
         get
         {
+            if (OperatingSystem.IsLinux() && place is null) return File.Exists(LinuxApp.AutostartFile(Value));
             if (!OperatingSystem.IsWindows()) return File.Exists(AgentFile);
             using var key = Registry.CurrentUser.OpenSubKey(RunKey);
             return key?.GetValue(Value) is string { Length: > 0 };
@@ -35,6 +37,11 @@ public sealed class Autostart(string? place = null)
             using var key = Registry.CurrentUser.CreateSubKey(RunKey);
             if (isOn) key.SetValue(Value, $"\"{program}\" {Argument}");
             else key.DeleteValue(Value, throwOnMissingValue: false);
+        }
+        else if (OperatingSystem.IsLinux() && place is null)
+        {
+            if (isOn) LinuxApp.WriteAutostart(Value, program, Argument);
+            else LinuxApp.RemoveAutostart(Value);
         }
         else if (isOn)
         {

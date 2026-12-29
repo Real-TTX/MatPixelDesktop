@@ -26,6 +26,13 @@ public sealed class AppPaths(string dataFolder)
     public static AppPaths Find()
     {
         if (Environment.GetEnvironmentVariable(DataVariable) is { Length: > 0 } folder) return new AppPaths(folder) { IsSeparate = true };
+        if (OperatingSystem.IsLinux())
+        {
+            // Only the person may look into it: what others make under Linux is open to everybody.
+            var own = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create), "MatPixel");
+            Directory.CreateDirectory(own, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            return new AppPaths(own);
+        }
         return new AppPaths(OperatingSystem.IsMacOS()
             ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "MatPixel")
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MatPixel"));

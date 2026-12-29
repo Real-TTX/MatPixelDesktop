@@ -502,7 +502,7 @@ internal sealed class MainWindow : MatWindow
 #if WINDOWS
         Platform.WindowsClipboard.HasPicture;
 #else
-        OperatingSystem.IsMacOS() && Platform.MacClipboard.HasPicture;
+        OperatingSystem.IsMacOS() ? Platform.MacClipboard.HasPicture : OperatingSystem.IsLinux() && Platform.LinuxDesk.Read(true).Png is not null;
 #endif
 
     /// <returns>What is left to do on another thread; null when there is no picture.</returns>
@@ -510,7 +510,8 @@ internal sealed class MainWindow : MatWindow
 #if WINDOWS
         Platform.WindowsClipboard.Read(TryGetPlatformHandle()?.Handle ?? IntPtr.Zero);
 #else
-        Platform.MacClipboard.Read();
+        OperatingSystem.IsMacOS() ? Platform.MacClipboard.Read()
+        : OperatingSystem.IsLinux() && Platform.LinuxDesk.Read(true).Png is { } png ? () => Task.FromResult<byte[]?>(png) : null;
 #endif
 
     public void WriteClipboard(byte[] png, byte[]? dib)
@@ -518,7 +519,8 @@ internal sealed class MainWindow : MatWindow
 #if WINDOWS
         Platform.WindowsClipboard.Write(TryGetPlatformHandle()?.Handle ?? IntPtr.Zero, png, dib);
 #else
-        Platform.MacClipboard.Write(png);
+        if (OperatingSystem.IsMacOS()) Platform.MacClipboard.Write(png);
+        else if (OperatingSystem.IsLinux()) Platform.LinuxDesk.Write(null, png);
 #endif
     }
 

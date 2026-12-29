@@ -34,7 +34,7 @@ internal static class Ui
     private static void OpenAtSystem(string target) => Run(new ProcessStartInfo(target) { UseShellExecute = true });
 
     /// <summary>The Explorer or the Finder with this file chosen.</summary>
-    public static void ShowInFolder(string file) => Run(OperatingSystem.IsWindows() ? new ProcessStartInfo("explorer.exe", $"/select,\"{file}\"") : new ProcessStartInfo("/usr/bin/open", ["-R", file]));
+    public static void ShowInFolder(string file) => Run(OperatingSystem.IsLinux() ? new ProcessStartInfo("xdg-open", [Path.GetDirectoryName(file) ?? file]) : OperatingSystem.IsWindows() ? new ProcessStartInfo("explorer.exe", $"/select,\"{file}\"") : new ProcessStartInfo("/usr/bin/open", ["-R", file]));
 
     private static void Run(ProcessStartInfo start)
     {

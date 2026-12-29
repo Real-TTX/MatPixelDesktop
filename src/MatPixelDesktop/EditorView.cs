@@ -46,7 +46,10 @@ internal sealed class EditorView(BrowserOptions options, Func<Uri> address) : Pa
         catch (BrowserMissingException)
         {
             if (browser is not null) Children.Remove(browser.Control);
-            Children.Add(new MatEmptyState("globe", T("Ein Baustein von Windows fehlt", "A part of Windows is missing"), T("Installiere „Microsoft Edge WebView2“ und öffne das Bild noch einmal.", "Install “Microsoft Edge WebView2” and open the picture again."),
+            if (OperatingSystem.IsLinux())
+                Children.Add(new MatEmptyState("globe", T("Ein Baustein von Linux fehlt", "A part of Linux is missing"), T("Installiere WebKitGTK 4.1 (Debian und Ubuntu: libwebkit2gtk-4.1-0) und öffne das Bild noch einmal.", "Install WebKitGTK 4.1 (Debian and Ubuntu: libwebkit2gtk-4.1-0) and open the picture again."), null));
+            else
+                Children.Add(new MatEmptyState("globe", T("Ein Baustein von Windows fehlt", "A part of Windows is missing"), T("Installiere „Microsoft Edge WebView2“ und öffne das Bild noch einmal.", "Install “Microsoft Edge WebView2” and open the picture again."),
                 Ui.Button("download", T("WebView2 holen", "Get WebView2"), () => Ui.OpenExternal("https://go.microsoft.com/fwlink/p/?LinkId=2124703"), isPrimary: true)));
             GivenUp?.Invoke();
             return;

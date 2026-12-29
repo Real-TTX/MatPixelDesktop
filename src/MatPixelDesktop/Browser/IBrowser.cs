@@ -6,7 +6,7 @@ namespace MatPixelDesktop.Browser;
 /// <param name="IsDeveloper">Shows the tools for developers.</param>
 internal sealed record BrowserOptions(string DataFolder, bool IsSeparate, bool IsDeveloper);
 
-/// <summary>The browser of the system in a control: WebView2 (Windows), WKWebView (macOS). It shows the editor.</summary>
+/// <summary>The browser of the system in a control: WebView2 (Windows), WKWebView (macOS), WebKitGTK (Linux). It shows the editor.</summary>
 internal interface IBrowser
 {
     Control Control { get; }
@@ -48,6 +48,6 @@ internal static class Browsers
 #if WINDOWS
         new WebView2Browser(options);
 #else
-        OperatingSystem.IsMacOS() ? new WebKitBrowser(options) : throw new BrowserMissingException("MatPixel runs on Windows and macOS.");
+        OperatingSystem.IsMacOS() ? new WebKitBrowser(options) : OperatingSystem.IsLinux() ? new LinuxBrowser(options) : throw new BrowserMissingException("MatPixel runs on Windows, macOS and Linux.");
 #endif
 }

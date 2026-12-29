@@ -40,7 +40,7 @@ public sealed class App : Application
     private static string? Metadata(string key) => Assembly.GetExecutingAssembly().GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(item => item.Key == key)?.Value;
 
     /// <summary>False while MatPixel runs from a folder of the developer: then there is nothing to update.</summary>
-    public static bool IsInstalled => OperatingSystem.IsWindows() ? InstallationFor(AppPaths.Find()).IsThis(Environment.ProcessPath) : Updates.BundleOf(Environment.ProcessPath) is not null;
+    public static bool IsInstalled => OperatingSystem.IsWindows() ? InstallationFor(AppPaths.Find()).IsThis(Environment.ProcessPath) : LinuxApp.Current is not null || Updates.BundleOf(Environment.ProcessPath) is not null;
 
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     private static Installation InstallationFor(AppPaths paths) => new(InstallPlaces.Default, Version, () =>

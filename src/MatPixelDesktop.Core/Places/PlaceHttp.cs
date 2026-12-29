@@ -23,7 +23,7 @@ internal sealed class PlaceHttp(Uri address, string name, Func<string?> key) : I
     /// <summary>"0.2.57".</summary>
     public static readonly string ProgramVersion = System.Version.TryParse(typeof(PlaceHttp).Assembly.GetCustomAttribute<AssemblyFileVersionAttribute>()?.Version, out var version) ? version.ToString(3) : "0.0.0";
     /// <summary>"MatPixel/0.2.57 (windows)".</summary>
-    public static readonly string UserAgent = $"MatPixel/{ProgramVersion} ({(OperatingSystem.IsMacOS() ? "macos" : "windows")})";
+    public static readonly string UserAgent = $"MatPixel/{ProgramVersion} ({(OperatingSystem.IsMacOS() ? "macos" : OperatingSystem.IsLinux() ? "linux" : "windows")})";
 
     private readonly HttpClient _http = new(NewHandler()) { Timeout = Timeout.InfiniteTimeSpan };
     private readonly Lazy<string?> _key = new(key);

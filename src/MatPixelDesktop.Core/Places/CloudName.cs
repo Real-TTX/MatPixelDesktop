@@ -6,6 +6,6 @@ namespace MatPixelDesktop.Core.Places;
 internal static class CloudName
 {
     public static string OfDevice => Environment.MachineName is { Length: > CloudContract.MaxDeviceNameLength } name ? name[..CloudContract.MaxDeviceNameLength] : Environment.MachineName;
-    public static string OfPlatform => OperatingSystem.IsMacOS() ? "macOS" : "Windows";
+    public static string OfPlatform => OperatingSystem.IsMacOS() ? "macOS" : OperatingSystem.IsLinux() ? "Linux" : "Windows";
     public static string OfVersion => PlaceHttp.ProgramVersion;
 }
