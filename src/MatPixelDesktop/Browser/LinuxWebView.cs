@@ -60,8 +60,8 @@ internal sealed unsafe class LinuxWebView : NativeControlHost
             return;
         }
 
-        var page = new nuint[1]; // read before the window is there
-        Enqueue(() => page[0] = FocusedPage());
+        var page = new nuint[1];
+        OnGtkAsync(() => page[0] = FocusedPage()).Wait(TimeSpan.FromMilliseconds(300)); // now: once the window is there it has the keys itself
         Dispatcher.UIThread.Post(() => GiveKeysTo(window, page)); // the event comes before the window has its owner
     });
 
@@ -251,7 +251,7 @@ internal sealed unsafe class LinuxWebView : NativeControlHost
         window.Closed += (_, _) =>
         {
             Enqueue(() => _wants = page[0]);
-            var again = 20;
+            var again = 40;
             DispatcherTimer.Run(() =>
             {
                 Enqueue(() =>
