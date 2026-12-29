@@ -481,7 +481,13 @@ internal sealed unsafe class LinuxWebView : NativeControlHost
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static int OnButton(IntPtr view, IntPtr button, IntPtr data)
     {
-        Of(data)?.FocusView();
+        if (Of(data) is { } self)
+        {
+            self.FocusView();
+            // The window does not notice that its page has the keys now: a field somebody writes in would go on as if it had them.
+            Dispatcher.UIThread.Post(() => TopLevel.GetTopLevel(self)?.FocusManager?.ClearFocus());
+        }
+
         return 0;
     }
 
