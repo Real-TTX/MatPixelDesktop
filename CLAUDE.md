@@ -4,7 +4,7 @@ Guidance for working in this repository. Keep it in sync with the code.
 
 ## What this is
 
-**MatPixel for Windows and macOS**: the web editor of MatPixel (repository `MatPixel`, submodule `external/MatPixel`, branch `dev`) in a window of its own, with the files of the person instead of a server.
+**MatPixel for Windows, macOS and Linux**: the web editor of MatPixel (repository `MatPixel`, submodule `external/MatPixel`, branch `dev`) in a window of its own, with the files of the person instead of a server.
 The name people see is **MatPixel**; "Desktop" appears only in About and in the name of the repository. Id `info.schmoldt.matpixel.desktop`, accent coral `#ff5470` with dark text `#2b0710`.
 
 Stack: .NET 10, C#, **Avalonia 11.3** with **MatDesktop 0.8.2** (`src/MatPixelDesktop/MatDesktop`, a copy: never edit), WebView2 (Windows) or WKWebView (macOS), Kestrel on 127.0.0.1, SkiaSharp,
@@ -24,6 +24,11 @@ Magick.NET (Windows only, for HEIC and TIFF; macOS uses ImageIO). UI languages G
   `node tests/e2e/server.mjs <address>`: that server as a connection, from the sign-in to Trennen (the fakes of the tests only answer what we think a server says). Playwright's headless shell only, **never the installed Edge or Chrome**.
 - **The real window:** `dotnet run --project tests/RealWindow -- <empty folder>` opens it for a few seconds, crashes the page and the browser on purpose and closes it. `--clipboard` (always in the CI) uses the clipboard, the keys and the mouse of the person: only where nobody works. On a Mac with a locked screen the window pretends to be the active one.
 - **Setup:** `scripts/check-setup.ps1 <MatPixelSetup.exe>` installs and removes for real: only in the CI.
+- **Linux** (x86-64): `scripts/package-linux.sh` builds `MatPixel-linux-x64.tar.gz` with its `install.sh` (no root,
+  `~/.local/opt/MatPixel`; the app's own values in `scripts/linux-app.conf`), `scripts/smoke-linux.sh` installs and starts it on
+  an empty desktop in the CI job `linux`. The browser there is `Browser/LinuxBrowser` (WebKitGTK 4.1). The three scripts and
+  `LinuxApp.cs`, `LinuxDesk.cs`, `LinuxWebView.cs` are COPIES from MatLauncher (`tools/linux`; package, places and limits: its
+  docs/LINUX.md): never edit them here, change them there and run `node tools/linux/copy.mjs ../MatPixelDesktop`.
 - **Icons:** `NODE_PATH=<folder with @resvg/resvg-js>/node_modules node tools/icons.cjs`; the drawings in `branding/` are copies of those in MatPixel.
 
 ## Map
