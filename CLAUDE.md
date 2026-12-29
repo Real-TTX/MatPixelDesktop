@@ -7,7 +7,7 @@ Guidance for working in this repository. Keep it in sync with the code.
 **MatPixel for Windows, macOS and Linux**: the web editor of MatPixel (repository `MatPixel`, submodule `external/MatPixel`, branch `dev`) in a window of its own, with the files of the person instead of a server.
 The name people see is **MatPixel**; "Desktop" appears only in About and in the name of the repository. Id `info.schmoldt.matpixel.desktop`, accent coral `#ff5470` with dark text `#2b0710`.
 
-Stack: .NET 10, C#, **Avalonia 11.3** with **MatDesktop 0.8.5** (`src/MatPixelDesktop/MatDesktop`, a copy: never edit), WebView2 (Windows) or WKWebView (macOS), Kestrel on 127.0.0.1, SkiaSharp,
+Stack: .NET 10, C#, **Avalonia 11.3** with **MatDesktop 0.8.6** (`src/MatPixelDesktop/MatDesktop`, a copy: never edit), WebView2 (Windows) or WKWebView (macOS), Kestrel on 127.0.0.1, SkiaSharp,
 Magick.NET (Windows only, for HEIC and TIFF; macOS uses ImageIO). UI languages German and English.
 
 **The contract between the editor and this program is `docs/HOST.md` in MatPixel**, the one with a MatPixel server `docs/SERVER.md`, the one with MatPhoto (its server and the orders of its desktop program) `docs/EDIT.md`. A change of them begins there. Never change anything below `external/MatPixel`; a new state of the editor is a new commit of the submodule.
