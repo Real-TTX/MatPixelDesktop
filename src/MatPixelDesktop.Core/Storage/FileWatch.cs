@@ -95,8 +95,8 @@ public sealed class FileWatch : IAsyncDisposable
         }
         PictureFile? now = null;
         try { now = await _store.DescribeAsync(id, _ending.Token); }
-        // Away or gone: the page hears of it when it saves.
-        catch (Exception exception) when (exception is HostProblem or OperationCanceledException or ObjectDisposedException) { }
+        // Away or gone: the page hears of it when it saves. What could not be written on this computer is no reason to stop looking.
+        catch (Exception exception) when (exception is HostProblem or OperationCanceledException or ObjectDisposedException or IOException or UnauthorizedAccessException) { }
         lock (_gate)
         {
             if (!_files.TryGetValue(id, out var file)) return;

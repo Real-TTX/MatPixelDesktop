@@ -33,6 +33,18 @@ public sealed class FileTests
     }
 
     [Fact]
+    public async Task Somebody_reading_the_settings_does_not_keep_them_from_being_written()
+    {
+        await using var app = new TestApp();
+        app.Core.Settings.Update(settings => settings with { Theme = "dark" });
+        var reader = new FileStream(app.Core.Paths.SettingsFile, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var closing = Task.Run(async () => { await Task.Delay(120); reader.Dispose(); });
+        app.Core.Settings.Update(settings => settings with { Theme = "light" });
+        await closing;
+        Assert.Contains("light", File.ReadAllText(app.Core.Paths.SettingsFile));
+    }
+
+    [Fact]
     public async Task A_save_that_breaks_off_leaves_the_old_file()
     {
         await using var app = new TestApp();

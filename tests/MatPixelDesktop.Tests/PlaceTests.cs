@@ -278,6 +278,27 @@ public sealed class PlaceTests
     }
 
     [Fact]
+    public async Task A_picture_is_watched_on_when_its_stamp_could_not_be_kept()
+    {
+        await using var server = new FakePixel();
+        await using var app = new TestApp();
+        var id = (await app.Core.ConnectAsync(server)).Id;
+        var picture = server.Add("Sommer.matpixel");
+        app.Core.Files.WatchPlaces = TimeSpan.FromMilliseconds(50);
+        var file = (await app.Core.Files.OpenAsync(id, [picture.Key], default))[0];
+        var told = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var watch = new FileWatch(app.Core.Files, now => told.TrySetResult(now.Stamp), TimeSpan.FromMilliseconds(50));
+        // Nothing can be written where a folder lies.
+        var blocked = Directory.CreateDirectory(Path.Combine(app.Core.Paths.DataFolder, "files.json.new"));
+        watch.Watch([(file.Id, file.Stamp)]);
+        picture.Version = 5;
+        await Task.Delay(1000);
+        Assert.False(told.Task.IsCompleted);
+        blocked.Delete();
+        Assert.Equal("v5", await told.Task.WaitAsync(TimeSpan.FromSeconds(10)));
+    }
+
+    [Fact]
     public async Task The_settings_of_the_editor_stay_and_come_from_elsewhere()
     {
         await using var app = new TestApp();
